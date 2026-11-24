@@ -60,7 +60,13 @@ public class FlashcardMapper {
 		if (tags == null || tags.isEmpty()) {
 			return List.of();
 		}
-		return List.copyOf(new TreeSet<>(tags));
+		TreeSet<String> sorted = new TreeSet<>();
+		for (String tag : tags) {
+			if (tag != null) {
+				sorted.add(tag);
+			}
+		}
+		return List.copyOf(sorted);
 	}
 
 	private Set<String> copyDeckIds(Set<String> deckIds) {
