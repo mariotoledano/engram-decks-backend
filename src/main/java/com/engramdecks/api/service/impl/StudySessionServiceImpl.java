@@ -34,6 +34,7 @@ public class StudySessionServiceImpl implements StudySessionService {
 	private final FlashcardRepository flashcardRepository;
 	private final FlashcardMapper flashcardMapper;
 	private final DeckService deckService;
+	private final DeckCardOrder deckCardOrder;
 
 	@Override
 	public StudySessionPreviewResponse preview(PreviewStudySessionRequest request) {
@@ -82,6 +83,7 @@ public class StudySessionServiceImpl implements StudySessionService {
 			deckIds.add(deck.id());
 			flashcardRepository.save(flashcard);
 		}
+		deckCardOrder.replace(deck.id(), ids);
 
 		log.info("Saved study session as deck {} with {} flashcards", deck.id(), flashcards.size());
 		return deck;

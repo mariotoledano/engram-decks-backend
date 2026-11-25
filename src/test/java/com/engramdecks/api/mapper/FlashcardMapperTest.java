@@ -1,6 +1,7 @@
 package com.engramdecks.api.mapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.HashSet;
 import java.util.List;
@@ -31,6 +32,7 @@ class FlashcardMapperTest {
 		FlashcardResponse response = mapper.toResponse(flashcard);
 
 		assertEquals(List.of("alpha", "zeta"), response.tags());
+		assertNull(response.position());
 	}
 
 }

@@ -45,6 +45,10 @@ public class FlashcardMapper {
 	}
 
 	public FlashcardResponse toResponse(Flashcard flashcard) {
+		return toResponse(flashcard, null);
+	}
+
+	public FlashcardResponse toResponse(Flashcard flashcard, Integer position) {
 		Set<String> deckIds = flashcard.getDeckIds();
 		return new FlashcardResponse(
 				flashcard.getId(),
@@ -53,7 +57,8 @@ public class FlashcardMapper {
 				flashcard.getBack(),
 				copyTags(flashcard.getTags()),
 				flashcard.getCreatedAt(),
-				flashcard.getUpdatedAt());
+				flashcard.getUpdatedAt(),
+				position);
 	}
 
 	private List<String> copyTags(Set<String> tags) {

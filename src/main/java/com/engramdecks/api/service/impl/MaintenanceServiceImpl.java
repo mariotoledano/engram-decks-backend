@@ -30,6 +30,7 @@ public class MaintenanceServiceImpl implements MaintenanceService {
 	private final FlashcardSearch flashcardSearch;
 	private final FlashcardMapper flashcardMapper;
 	private final DeckService deckService;
+	private final DeckCardOrder deckCardOrder;
 
 	@Override
 	public MaintenanceSummaryResponse summary() {
@@ -61,6 +62,7 @@ public class MaintenanceServiceImpl implements MaintenanceService {
 		requireConfirm(confirm);
 		log.info("Deleting every flashcard");
 		flashcardRepository.deleteAll();
+		deckCardOrder.clearAll();
 	}
 
 	@Override

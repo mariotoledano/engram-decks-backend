@@ -1,7 +1,9 @@
 package com.engramdecks.api.model;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import org.springframework.data.annotation.CreatedDate;
@@ -32,6 +34,12 @@ public class Deck {
 	private Set<String> tags = new HashSet<>();
 
 	private DeckCover cover;
+
+	/**
+	 * Flashcard ids from first to last. A card can belong to several decks, so its position lives here.
+	 */
+	@Builder.Default
+	private List<String> flashcardOrder = new ArrayList<>();
 
 	@CreatedDate
 	private Instant createdAt;

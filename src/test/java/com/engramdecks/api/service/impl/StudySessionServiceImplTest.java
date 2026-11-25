@@ -43,6 +43,9 @@ class StudySessionServiceImplTest {
 	@Mock
 	private DeckService deckService;
 
+	@Mock
+	private DeckCardOrder deckCardOrder;
+
 	private StudySessionServiceImpl studySessionService;
 
 	@BeforeEach
@@ -51,7 +54,8 @@ class StudySessionServiceImplTest {
 				flashcardSearch,
 				flashcardRepository,
 				new FlashcardMapper(),
-				deckService);
+				deckService,
+				deckCardOrder);
 	}
 
 	@Test
@@ -110,6 +114,7 @@ class StudySessionServiceImplTest {
 		assertEquals(Set.of("old", "deck-new"), flashcard.getDeckIds());
 		verify(flashcardRepository, times(1)).save(flashcard);
 		verify(flashcardRepository, never()).deleteById(any());
+		verify(deckCardOrder).replace("deck-new", List.of("card-1"));
 	}
 
 	@Test
@@ -127,6 +132,7 @@ class StudySessionServiceImplTest {
 
 		verify(deckService, never()).create(any());
 		verify(flashcardRepository, never()).save(any());
+		verify(deckCardOrder, never()).replace(any(), any());
 	}
 
 	private static Flashcard flashcard(String id) {

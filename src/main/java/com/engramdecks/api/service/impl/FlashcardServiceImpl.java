@@ -1,7 +1,10 @@
 package com.engramdecks.api.service.impl;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.springframework.stereotype.Service;
@@ -12,6 +15,7 @@ import com.engramdecks.api.dto.request.UpdateFlashcardRequest;
 import com.engramdecks.api.dto.response.FlashcardResponse;
 import com.engramdecks.api.exception.ResourceNotFoundException;
 import com.engramdecks.api.mapper.FlashcardMapper;
+import com.engramdecks.api.model.Deck;
 import com.engramdecks.api.model.Flashcard;
 import com.engramdecks.api.repository.DeckRepository;
 import com.engramdecks.api.repository.FlashcardRepository;
@@ -28,6 +32,7 @@ public class FlashcardServiceImpl implements FlashcardService {
 	private final FlashcardRepository flashcardRepository;
 	private final DeckRepository deckRepository;
 	private final FlashcardMapper flashcardMapper;
+	private final DeckCardOrder deckCardOrder;
 
 	@Override
 	public List<FlashcardResponse> findAll() {
@@ -38,10 +43,50 @@ public class FlashcardServiceImpl implements FlashcardService {
 
 	@Override
 	public List<FlashcardResponse> findByDeckId(String deckId) {
-		requireDeck(deckId);
-		return flashcardRepository.findByDeckIdsContaining(deckId).stream()
-				.map(flashcardMapper::toResponse)
-				.toList();
+		Deck deck = findDeck(deckId);
+		List<Flashcard> members = flashcardRepository.findByDeckIdsContaining(deckId);
+		List<String> order = DeckFlashcardSequence.reconcile(deck.getFlashcardOrder(), members);
+		if (!order.equals(storedOrder(deck))) {
+			log.info("Repaired flashcard order for deck {}", deckId);
+			deckCardOrder.replace(deckId, order);
+		}
+		return inOrder(members, order);
+	}
+
+	@Override
+	public List<FlashcardResponse> reorder(String deckId, List<String> flashcardIds) {
+		findDeck(deckId);
+		List<Flashcard> members = flashcardRepository.findByDeckIdsContaining(deckId);
+		List<String> order = requirePermutation(flashcardIds, memberIds(members));
+		log.info("Reordering {} flashcards in deck {}", order.size(), deckId);
+		deckCardOrder.replace(deckId, order);
+		return inOrder(members, order);
+	}
+
+	@Override
+	public List<FlashcardResponse> move(String deckId, String flashcardId, int position) {
+		Deck deck = findDeck(deckId);
+		findFlashcard(flashcardId);
+		List<Flashcard> members = flashcardRepository.findByDeckIdsContaining(deckId);
+		List<String> order = new ArrayList<>(DeckFlashcardSequence.reconcile(deck.getFlashcardOrder(), members));
+		int from = order.indexOf(flashcardId);
+		if (from < 0) {
+			throw new IllegalArgumentException("Flashcard is not in this deck");
+		}
+		if (position >= order.size()) {
+			throw new IllegalArgumentException("Position is outside the deck");
+		}
+		boolean dirty = !order.equals(storedOrder(deck));
+		if (from != position) {
+			order.remove(from);
+			order.add(position, flashcardId);
+			dirty = true;
+		}
+		if (dirty) {
+			log.info("Moving flashcard {} to position {} in deck {}", flashcardId, position, deckId);
+			deckCardOrder.replace(deckId, order);
+		}
+		return inOrder(members, order);
 	}
 
 	@Override
@@ -65,6 +110,7 @@ public class FlashcardServiceImpl implements FlashcardService {
 		requireDeck(deckId);
 		log.info("Creating flashcard in deck {}", deckId);
 		Flashcard flashcard = flashcardRepository.save(flashcardMapper.toEntity(Set.of(deckId), request));
+		linkNewCard(flashcard);
 		return flashcardMapper.toResponse(flashcard);
 	}
 
@@ -73,15 +119,19 @@ public class FlashcardServiceImpl implements FlashcardService {
 		Set<String> deckIds = requireDecks(request.deckIds());
 		log.info("Creating flashcard in {} decks", deckIds.size());
 		Flashcard flashcard = flashcardRepository.save(flashcardMapper.toEntity(deckIds, request));
+		linkNewCard(flashcard);
 		return flashcardMapper.toResponse(flashcard);
 	}
 
 	@Override
 	public FlashcardResponse update(String id, UpdateFlashcardRequest request) {
 		Flashcard flashcard = findFlashcard(id);
+		Set<String> previousDeckIds = copyDeckIds(flashcard.getDeckIds());
 		Set<String> deckIds = requireDecks(request.deckIds());
 		flashcardMapper.update(flashcard, request, deckIds);
-		return flashcardMapper.toResponse(flashcardRepository.save(flashcard));
+		Flashcard saved = flashcardRepository.save(flashcard);
+		deckCardOrder.sync(saved.getId(), previousDeckIds, saved.getDeckIds());
+		return flashcardMapper.toResponse(saved);
 	}
 
 	@Override
@@ -99,19 +149,90 @@ public class FlashcardServiceImpl implements FlashcardService {
 		if (deckIds != null && deckIds.remove(deckId)) {
 			log.info("Unlinking flashcard {} from deck {}", flashcardId, deckId);
 			flashcardRepository.save(flashcard);
+			deckCardOrder.remove(deckId, flashcardId);
 		}
 	}
 
 	@Override
 	public void delete(String id) {
-		findFlashcard(id);
+		Flashcard flashcard = findFlashcard(id);
+		Set<String> deckIds = copyDeckIds(flashcard.getDeckIds());
 		log.info("Deleting flashcard {}", id);
 		flashcardRepository.deleteById(id);
+		deckCardOrder.removeFrom(deckIds, id);
 	}
 
 	private Flashcard findFlashcard(String id) {
 		return flashcardRepository.findById(id)
 				.orElseThrow(() -> new ResourceNotFoundException("Flashcard not found with id: " + id));
+	}
+
+	private void linkNewCard(Flashcard flashcard) {
+		if (flashcard.getId() == null || flashcard.getDeckIds() == null) {
+			return;
+		}
+		for (String deckId : flashcard.getDeckIds()) {
+			deckCardOrder.append(deckId, flashcard.getId());
+		}
+	}
+
+	private List<FlashcardResponse> inOrder(List<Flashcard> members, List<String> order) {
+		Map<String, Flashcard> byId = new LinkedHashMap<>();
+		for (Flashcard member : members) {
+			if (member.getId() != null) {
+				byId.putIfAbsent(member.getId(), member);
+			}
+		}
+		List<FlashcardResponse> responses = new ArrayList<>();
+		for (int index = 0; index < order.size(); index++) {
+			Flashcard card = byId.get(order.get(index));
+			if (card != null) {
+				responses.add(flashcardMapper.toResponse(card, index));
+			}
+		}
+		return List.copyOf(responses);
+	}
+
+	private List<String> requirePermutation(List<String> flashcardIds, Set<String> memberIds) {
+		if (flashcardIds == null) {
+			throw new IllegalArgumentException("Flashcard ids are required");
+		}
+		LinkedHashSet<String> unique = new LinkedHashSet<>();
+		for (String id : flashcardIds) {
+			if (id == null || id.isBlank()) {
+				throw new IllegalArgumentException("Flashcard id must not be blank");
+			}
+			if (!unique.add(id)) {
+				throw new IllegalArgumentException("Flashcard order must list every card in the deck exactly once");
+			}
+		}
+		if (!unique.equals(memberIds)) {
+			throw new IllegalArgumentException("Flashcard order must list every card in the deck exactly once");
+		}
+		return List.copyOf(unique);
+	}
+
+	private static Set<String> memberIds(List<Flashcard> members) {
+		LinkedHashSet<String> ids = new LinkedHashSet<>();
+		for (Flashcard member : members) {
+			if (member.getId() != null) {
+				ids.add(member.getId());
+			}
+		}
+		return ids;
+	}
+
+	private static List<String> storedOrder(Deck deck) {
+		return deck.getFlashcardOrder() == null ? List.of() : deck.getFlashcardOrder();
+	}
+
+	private static Set<String> copyDeckIds(Set<String> deckIds) {
+		return deckIds == null || deckIds.isEmpty() ? Set.of() : Set.copyOf(deckIds);
+	}
+
+	private Deck findDeck(String deckId) {
+		return deckRepository.findById(deckId)
+				.orElseThrow(() -> new ResourceNotFoundException("Deck not found with id: " + deckId));
 	}
 
 	private void requireDeck(String deckId) {

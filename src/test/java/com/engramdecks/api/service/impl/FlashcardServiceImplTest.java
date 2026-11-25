@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -23,6 +24,7 @@ import com.engramdecks.api.dto.request.UpdateFlashcardRequest;
 import com.engramdecks.api.dto.response.FlashcardResponse;
 import com.engramdecks.api.exception.ResourceNotFoundException;
 import com.engramdecks.api.mapper.FlashcardMapper;
+import com.engramdecks.api.model.Deck;
 import com.engramdecks.api.model.Flashcard;
 import com.engramdecks.api.repository.DeckRepository;
 import com.engramdecks.api.repository.FlashcardRepository;
@@ -36,11 +38,18 @@ class FlashcardServiceImplTest {
 	@Mock
 	private DeckRepository deckRepository;
 
+	@Mock
+	private DeckCardOrder deckCardOrder;
+
 	private FlashcardServiceImpl flashcardService;
 
 	@BeforeEach
 	void setUp() {
-		flashcardService = new FlashcardServiceImpl(flashcardRepository, deckRepository, new FlashcardMapper());
+		flashcardService = new FlashcardServiceImpl(
+				flashcardRepository,
+				deckRepository,
+				new FlashcardMapper(),
+				deckCardOrder);
 	}
 
 	@Test
@@ -59,6 +68,7 @@ class FlashcardServiceImplTest {
 		assertEquals(List.of("deck-1"), result.deckIds());
 		assertEquals("front", result.front());
 		assertEquals("back", result.back());
+		verify(deckCardOrder).append("deck-1", "card-1");
 	}
 
 	@Test
@@ -85,6 +95,7 @@ class FlashcardServiceImplTest {
 
 		assertEquals(List.of("deck-2", "deck-1"), result.deckIds());
 		assertEquals(Set.of("deck-2", "deck-1"), existing.getDeckIds());
+		verify(deckCardOrder).sync("card-1", Set.of("deck-1"), Set.of("deck-2", "deck-1"));
 	}
 
 	@Test
@@ -100,6 +111,7 @@ class FlashcardServiceImplTest {
 		assertEquals(List.of(), result.deckIds());
 		assertEquals(Set.of(), existing.getDeckIds());
 		verify(deckRepository, never()).existsById(any());
+		verify(deckCardOrder).sync("card-1", Set.of("deck-1"), Set.of());
 	}
 
 	@Test
@@ -167,6 +179,136 @@ class FlashcardServiceImplTest {
 		FlashcardResponse result = flashcardService.create("deck-1", request);
 
 		assertEquals(List.of("java"), result.tags());
+	}
+
+	@Test
+	void findByDeckIdReturnsCardsInStoredOrder() {
+		Deck deck = Deck.builder().id("deck-1").flashcardOrder(List.of("card-2", "card-1")).build();
+		when(deckRepository.findById("deck-1")).thenReturn(Optional.of(deck));
+		when(flashcardRepository.findByDeckIdsContaining("deck-1")).thenReturn(List.of(
+				flashcard("card-1", Set.of("deck-1")),
+				flashcard("card-2", Set.of("deck-1"))));
+
+		List<FlashcardResponse> result = flashcardService.findByDeckId("deck-1");
+
+		assertEquals(List.of("card-2", "card-1"), result.stream().map(FlashcardResponse::id).toList());
+		assertEquals(List.of(0, 1), result.stream().map(FlashcardResponse::position).toList());
+		verify(deckCardOrder, never()).replace(any(), any());
+	}
+
+	@Test
+	void findByDeckIdAppendsCardsMissingFromTheOrder() {
+		Deck deck = Deck.builder().id("deck-1").flashcardOrder(List.of("card-1")).build();
+		Flashcard older = flashcard("card-1", Set.of("deck-1"));
+		older.setCreatedAt(Instant.parse("2026-01-01T00:00:00Z"));
+		Flashcard newer = flashcard("card-2", Set.of("deck-1"));
+		newer.setCreatedAt(Instant.parse("2026-01-02T00:00:00Z"));
+		when(deckRepository.findById("deck-1")).thenReturn(Optional.of(deck));
+		when(flashcardRepository.findByDeckIdsContaining("deck-1")).thenReturn(List.of(newer, older));
+
+		List<FlashcardResponse> result = flashcardService.findByDeckId("deck-1");
+
+		assertEquals(List.of("card-1", "card-2"), result.stream().map(FlashcardResponse::id).toList());
+		assertEquals(1, result.get(1).position());
+		verify(deckCardOrder).replace("deck-1", List.of("card-1", "card-2"));
+	}
+
+	@Test
+	void reorderReplacesTheDeckSequence() {
+		Deck deck = Deck.builder().id("deck-1").flashcardOrder(List.of("a", "b")).build();
+		when(deckRepository.findById("deck-1")).thenReturn(Optional.of(deck));
+		when(flashcardRepository.findByDeckIdsContaining("deck-1")).thenReturn(List.of(
+				flashcard("a", Set.of("deck-1")),
+				flashcard("b", Set.of("deck-1"))));
+
+		List<FlashcardResponse> result = flashcardService.reorder("deck-1", List.of("b", "a"));
+
+		assertEquals("b", result.get(0).id());
+		assertEquals(0, result.get(0).position());
+		assertEquals("a", result.get(1).id());
+		assertEquals(1, result.get(1).position());
+		verify(deckCardOrder).replace("deck-1", List.of("b", "a"));
+	}
+
+	@Test
+	void reorderRejectsAPartialList() {
+		when(deckRepository.findById("deck-1")).thenReturn(Optional.of(Deck.builder().id("deck-1").build()));
+		when(flashcardRepository.findByDeckIdsContaining("deck-1")).thenReturn(List.of(
+				flashcard("a", Set.of("deck-1")),
+				flashcard("b", Set.of("deck-1"))));
+
+		assertThrows(IllegalArgumentException.class, () -> flashcardService.reorder("deck-1", List.of("a")));
+		verify(deckCardOrder, never()).replace(any(), any());
+	}
+
+	@Test
+	void movePlacesTheCardAtTheRequestedIndex() {
+		Deck deck = Deck.builder().id("deck-1").flashcardOrder(List.of("a", "b", "c", "d")).build();
+		when(deckRepository.findById("deck-1")).thenReturn(Optional.of(deck));
+		when(flashcardRepository.findById("a")).thenReturn(Optional.of(flashcard("a", Set.of("deck-1"))));
+		when(flashcardRepository.findByDeckIdsContaining("deck-1")).thenReturn(List.of(
+				flashcard("a", Set.of("deck-1")),
+				flashcard("b", Set.of("deck-1")),
+				flashcard("c", Set.of("deck-1")),
+				flashcard("d", Set.of("deck-1"))));
+
+		List<FlashcardResponse> result = flashcardService.move("deck-1", "a", 2);
+
+		assertEquals(List.of("b", "c", "a", "d"), result.stream().map(FlashcardResponse::id).toList());
+		assertEquals(2, result.get(2).position());
+		verify(deckCardOrder).replace("deck-1", List.of("b", "c", "a", "d"));
+	}
+
+	@Test
+	void moveToTheEndKeepsTheRequestedIndex() {
+		Deck deck = Deck.builder().id("deck-1").flashcardOrder(List.of("a", "b", "c", "d")).build();
+		when(deckRepository.findById("deck-1")).thenReturn(Optional.of(deck));
+		when(flashcardRepository.findById("b")).thenReturn(Optional.of(flashcard("b", Set.of("deck-1"))));
+		when(flashcardRepository.findByDeckIdsContaining("deck-1")).thenReturn(List.of(
+				flashcard("a", Set.of("deck-1")),
+				flashcard("b", Set.of("deck-1")),
+				flashcard("c", Set.of("deck-1")),
+				flashcard("d", Set.of("deck-1"))));
+
+		List<FlashcardResponse> result = flashcardService.move("deck-1", "b", 3);
+
+		assertEquals(List.of("a", "c", "d", "b"), result.stream().map(FlashcardResponse::id).toList());
+		verify(deckCardOrder).replace("deck-1", List.of("a", "c", "d", "b"));
+	}
+
+	@Test
+	void moveRejectsAPositionPastTheEnd() {
+		Deck deck = Deck.builder().id("deck-1").flashcardOrder(List.of("a")).build();
+		when(deckRepository.findById("deck-1")).thenReturn(Optional.of(deck));
+		when(flashcardRepository.findById("a")).thenReturn(Optional.of(flashcard("a", Set.of("deck-1"))));
+		when(flashcardRepository.findByDeckIdsContaining("deck-1")).thenReturn(List.of(
+				flashcard("a", Set.of("deck-1"))));
+
+		assertThrows(IllegalArgumentException.class, () -> flashcardService.move("deck-1", "a", 1));
+		verify(deckCardOrder, never()).replace(any(), any());
+	}
+
+	@Test
+	void unlinkRemovesTheCardFromThatDeckOrder() {
+		Flashcard card = flashcard("card-1", Set.of("deck-1", "deck-2"));
+		when(flashcardRepository.findById("card-1")).thenReturn(Optional.of(card));
+		when(flashcardRepository.save(card)).thenReturn(card);
+
+		flashcardService.unlinkFromDeck("deck-1", "card-1");
+
+		assertEquals(Set.of("deck-2"), card.getDeckIds());
+		verify(deckCardOrder).remove("deck-1", "card-1");
+	}
+
+	@Test
+	void deleteRemovesTheCardFromEveryDeckOrder() {
+		when(flashcardRepository.findById("card-1"))
+				.thenReturn(Optional.of(flashcard("card-1", Set.of("deck-1", "deck-2"))));
+
+		flashcardService.delete("card-1");
+
+		verify(flashcardRepository).deleteById("card-1");
+		verify(deckCardOrder).removeFrom(Set.of("deck-1", "deck-2"), "card-1");
 	}
 
 	private static Flashcard flashcard(String id, Set<String> deckIds) {

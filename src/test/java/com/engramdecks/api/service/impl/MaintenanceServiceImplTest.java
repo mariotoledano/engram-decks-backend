@@ -34,6 +34,9 @@ class MaintenanceServiceImplTest {
 	@Mock
 	private DeckService deckService;
 
+	@Mock
+	private DeckCardOrder deckCardOrder;
+
 	private MaintenanceServiceImpl maintenanceService;
 
 	@BeforeEach
@@ -43,7 +46,8 @@ class MaintenanceServiceImplTest {
 				flashcardRepository,
 				flashcardSearch,
 				new FlashcardMapper(),
-				deckService);
+				deckService,
+				deckCardOrder);
 	}
 
 	@Test
@@ -55,6 +59,7 @@ class MaintenanceServiceImplTest {
 		verify(deckService, never()).deleteAll();
 		verify(flashcardRepository, never()).deleteAll();
 		verify(flashcardRepository, never()).deleteUnlinked();
+		verify(deckCardOrder, never()).clearAll();
 	}
 
 	@Test
@@ -85,6 +90,7 @@ class MaintenanceServiceImplTest {
 		maintenanceService.deleteAllFlashcards("BORRAR");
 
 		verify(flashcardRepository).deleteAll();
+		verify(deckCardOrder).clearAll();
 	}
 
 }

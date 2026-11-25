@@ -13,6 +13,10 @@ public interface FlashcardService {
 
 	List<FlashcardResponse> findByDeckId(String deckId);
 
+	List<FlashcardResponse> reorder(String deckId, List<String> flashcardIds);
+
+	List<FlashcardResponse> move(String deckId, String flashcardId, int position);
+
 	List<FlashcardResponse> findUnlinked(String query);
 
 	FlashcardResponse findById(String id);

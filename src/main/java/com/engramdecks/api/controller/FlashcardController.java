@@ -16,7 +16,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.engramdecks.api.dto.request.CreateFlashcardRequest;
+import com.engramdecks.api.dto.request.MoveFlashcardRequest;
 import com.engramdecks.api.dto.request.PatchFlashcardRequest;
+import com.engramdecks.api.dto.request.ReorderFlashcardsRequest;
 import com.engramdecks.api.dto.request.UpdateFlashcardRequest;
 import com.engramdecks.api.dto.response.ErrorResponse;
 import com.engramdecks.api.dto.response.FlashcardResponse;
@@ -53,13 +55,46 @@ public class FlashcardController {
 		return ResponseEntity.ok(flashcardService.findAll());
 	}
 
-	@Operation(summary = "List flashcards in a deck")
+	@Operation(
+			summary = "List flashcards in a deck",
+			description = "Cards are returned in deck order. Position 0 is the first card.")
 	@ApiResponse(responseCode = "200", description = "Flashcards retrieved")
 	@ApiResponse(responseCode = "404", description = "Deck not found",
 			content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
 	@GetMapping("/decks/{deckId}/flashcards")
 	public ResponseEntity<List<FlashcardResponse>> findByDeckId(@PathVariable String deckId) {
 		return ResponseEntity.ok(flashcardService.findByDeckId(deckId));
+	}
+
+	@Operation(
+			summary = "Reorder every flashcard in a deck",
+			description = "Replaces the deck order. flashcardIds must list each card in the deck exactly once. Position 0 is the first card.")
+	@ApiResponse(responseCode = "200", description = "Flashcards reordered")
+	@ApiResponse(responseCode = "400", description = "Invalid order",
+			content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+	@ApiResponse(responseCode = "404", description = "Deck not found",
+			content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+	@PutMapping("/decks/{deckId}/flashcards/order")
+	public ResponseEntity<List<FlashcardResponse>> reorder(
+			@PathVariable String deckId,
+			@Valid @RequestBody ReorderFlashcardsRequest request) {
+		return ResponseEntity.ok(flashcardService.reorder(deckId, request.flashcardIds()));
+	}
+
+	@Operation(
+			summary = "Move a flashcard to a position in a deck",
+			description = "Position is the zero-based index of the card after the move. The other cards shift to make room.")
+	@ApiResponse(responseCode = "200", description = "Flashcard moved")
+	@ApiResponse(responseCode = "400", description = "Invalid position",
+			content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+	@ApiResponse(responseCode = "404", description = "Deck or flashcard not found",
+			content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+	@PutMapping("/decks/{deckId}/flashcards/{flashcardId}/position")
+	public ResponseEntity<List<FlashcardResponse>> move(
+			@PathVariable String deckId,
+			@PathVariable String flashcardId,
+			@Valid @RequestBody MoveFlashcardRequest request) {
+		return ResponseEntity.ok(flashcardService.move(deckId, flashcardId, request.position()));
 	}
 
 	@Operation(
