@@ -29,6 +29,8 @@ public interface FlashcardService {
 
 	FlashcardResponse patch(String id, PatchFlashcardRequest request);
 
+	void linkToDeck(String deckId, String flashcardId);
+
 	void unlinkFromDeck(String deckId, String flashcardId);
 
 	void delete(String id);

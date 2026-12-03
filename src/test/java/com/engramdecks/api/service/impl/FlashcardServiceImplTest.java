@@ -289,6 +289,36 @@ class FlashcardServiceImplTest {
 	}
 
 	@Test
+	void linkAddsTheDeckWithoutChangingTheCardText() {
+		Flashcard card = flashcard("card-1", Set.of("deck-2"));
+		card.setFront("front");
+		card.setTags(Set.of("uno", "dos"));
+		when(deckRepository.existsById("deck-1")).thenReturn(true);
+		when(flashcardRepository.findById("card-1")).thenReturn(Optional.of(card));
+		when(flashcardRepository.save(card)).thenReturn(card);
+
+		flashcardService.linkToDeck("deck-1", "card-1");
+
+		assertEquals(Set.of("deck-1", "deck-2"), card.getDeckIds());
+		assertEquals("front", card.getFront());
+		assertEquals(Set.of("uno", "dos"), card.getTags());
+		verify(deckCardOrder).append("deck-1", "card-1");
+	}
+
+	@Test
+	void linkIsANoOpWhenTheCardIsAlreadyInTheDeck() {
+		Flashcard card = flashcard("card-1", Set.of("deck-1"));
+		when(deckRepository.existsById("deck-1")).thenReturn(true);
+		when(flashcardRepository.findById("card-1")).thenReturn(Optional.of(card));
+
+		flashcardService.linkToDeck("deck-1", "card-1");
+
+		assertEquals(Set.of("deck-1"), card.getDeckIds());
+		verify(flashcardRepository, never()).save(any());
+		verify(deckCardOrder, never()).append(any(), any());
+	}
+
+	@Test
 	void unlinkRemovesTheCardFromThatDeckOrder() {
 		Flashcard card = flashcard("card-1", Set.of("deck-1", "deck-2"));
 		when(flashcardRepository.findById("card-1")).thenReturn(Optional.of(card));

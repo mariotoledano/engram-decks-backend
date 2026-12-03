@@ -112,6 +112,20 @@ public class FlashcardController {
 		return ResponseEntity.status(HttpStatus.CREATED).body(flashcardService.create(deckId, request));
 	}
 
+	@Operation(
+			summary = "Link an existing flashcard to a deck",
+			description = "Adds the deck to the flashcard. Tags and text stay unchanged. If the card is already in the deck, nothing changes.")
+	@ApiResponse(responseCode = "204", description = "Flashcard linked to the deck")
+	@ApiResponse(responseCode = "404", description = "Deck or flashcard not found",
+			content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+	@PutMapping("/decks/{deckId}/flashcards/{flashcardId}")
+	public ResponseEntity<Void> linkToDeck(
+			@PathVariable String deckId,
+			@PathVariable String flashcardId) {
+		flashcardService.linkToDeck(deckId, flashcardId);
+		return ResponseEntity.noContent().build();
+	}
+
 	@Operation(summary = "Unlink a flashcard from a deck")
 	@ApiResponse(responseCode = "204", description = "Flashcard unlinked from the deck")
 	@ApiResponse(responseCode = "404", description = "Flashcard not found",

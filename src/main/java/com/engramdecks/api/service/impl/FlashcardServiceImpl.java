@@ -143,6 +143,23 @@ public class FlashcardServiceImpl implements FlashcardService {
 	}
 
 	@Override
+	public void linkToDeck(String deckId, String flashcardId) {
+		requireDeck(deckId);
+		Flashcard flashcard = findFlashcard(flashcardId);
+		Set<String> deckIds = flashcard.getDeckIds();
+		if (deckIds == null) {
+			deckIds = new LinkedHashSet<>();
+			flashcard.setDeckIds(deckIds);
+		}
+		if (!deckIds.add(deckId)) {
+			return;
+		}
+		log.info("Linking flashcard {} to deck {}", flashcardId, deckId);
+		flashcardRepository.save(flashcard);
+		deckCardOrder.append(deckId, flashcardId);
+	}
+
+	@Override
 	public void unlinkFromDeck(String deckId, String flashcardId) {
 		Flashcard flashcard = findFlashcard(flashcardId);
 		Set<String> deckIds = flashcard.getDeckIds();
