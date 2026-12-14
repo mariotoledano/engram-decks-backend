@@ -14,7 +14,7 @@ public record PatchDeckRequest(
 		@Size(max = 2000, message = "Description must be at most 2000 characters")
 		String description,
 
-		@Size(max = 20, message = "Tags must contain at most 20 items")
+		@Size(max = 30, message = "Tags must contain at most 30 items")
 		Set<
 				@NotBlank(message = "Tag must not be blank")
 				@Size(max = 40, message = "Tag must be at most 40 characters")

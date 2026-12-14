@@ -102,6 +102,8 @@ class StudySessionServiceImplTest {
 		when(flashcardRepository.findById("card-1")).thenReturn(Optional.of(flashcard));
 		when(deckService.create(new CreateDeckRequest("Repaso", null, Set.of("Java"), null)))
 				.thenReturn(new DeckResponse("deck-new", "Repaso", null, Set.of("java"), null, null, null, null, 0));
+		when(deckService.findById("deck-new"))
+				.thenReturn(new DeckResponse("deck-new", "Repaso", null, Set.of("java"), null, null, null, null, 1));
 
 		var saved = studySessionService.save(new SaveStudySessionRequest(
 				"Repaso",
@@ -110,6 +112,7 @@ class StudySessionServiceImplTest {
 				List.of("card-1", "card-1")));
 
 		assertEquals("deck-new", saved.id());
+		assertEquals(1, saved.cardCount());
 		assertEquals("card-1", flashcard.getId());
 		assertEquals(Set.of("old", "deck-new"), flashcard.getDeckIds());
 		verify(flashcardRepository, times(1)).save(flashcard);

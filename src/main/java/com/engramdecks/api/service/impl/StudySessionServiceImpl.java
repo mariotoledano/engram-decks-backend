@@ -68,7 +68,7 @@ public class StudySessionServiceImpl implements StudySessionService {
 					.orElseThrow(() -> new ResourceNotFoundException("Flashcard not found with id: " + id)));
 		}
 
-		DeckResponse deck = deckService.create(new CreateDeckRequest(
+		DeckResponse created = deckService.create(new CreateDeckRequest(
 				request.name().trim(),
 				request.description(),
 				request.tags(),
@@ -80,11 +80,12 @@ public class StudySessionServiceImpl implements StudySessionService {
 				deckIds = new LinkedHashSet<>();
 				flashcard.setDeckIds(deckIds);
 			}
-			deckIds.add(deck.id());
+			deckIds.add(created.id());
 			flashcardRepository.save(flashcard);
 		}
-		deckCardOrder.replace(deck.id(), ids);
+		deckCardOrder.replace(created.id(), ids);
 
+		DeckResponse deck = deckService.findById(created.id());
 		log.info("Saved study session as deck {} with {} flashcards", deck.id(), flashcards.size());
 		return deck;
 	}

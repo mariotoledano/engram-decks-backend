@@ -1,27 +1,31 @@
 # Engram Decks API
 
-RESTful API for flashcard decks. Built with Java 21, Spring Boot 4.1, and MongoDB.
+API REST de mazos y tarjetas. Java 21, Spring Boot 4.1 y MongoDB.
 
-## Requirements
+No hay usuarios ni contraseña. Quien pueda abrir el puerto 8080 puede leer, cambiar y borrar todos los mazos. Sirve para un teléfono en la misma Wi-Fi. No abras ese puerto en el router.
+
+## Requisitos
 
 - JDK 21
-- MongoDB listening on port 27017
+- MongoDB escuchando en `localhost:27017`
 
-## Run
-
-The connection string lives in `src/main/resources/application.properties`:
+La cadena de conexión está en `src/main/resources/application.properties`:
 
 ```properties
 spring.mongodb.uri=mongodb://localhost:27017/engram-decks
 ```
 
-Windows (helper):
+No lleva usuario ni contraseña. Deja MongoDB atado a localhost. Si lo pones a escuchar en todas las interfaces, la base queda abierta en la red.
+
+## Arranque
+
+Windows:
 
 ```bat
 dev-utils\init-api.bat
 ```
 
-Or with Maven:
+O con Maven:
 
 ```bat
 mvnw.cmd spring-boot:run
@@ -33,43 +37,57 @@ Unix:
 ./mvnw spring-boot:run
 ```
 
-The API listens on port 8080.
+La API escucha en el puerto 8080, en todas las interfaces del ordenador. Al arrancar escribe un bloque como este:
 
-## Dev utilities
+```text
+Health:  http://localhost:8080/actuator/health
+Swagger: http://localhost:8080/swagger-ui.html
+En el teléfono, misma Wi-Fi:
+ http://192.168.x.x:8080
+```
 
-Scripts under [`dev-utils/`](dev-utils/):
+Esa IP es la que hay que pegar en la app (Configuración, Servidor, Conectar). `localhost` en el teléfono es el propio teléfono.
 
-| File | Purpose |
-| --- | --- |
-| [`dev-utils/init-api.bat`](dev-utils/init-api.bat) | Starts the API locally. Prints the Maven environment, then health and Swagger links once the server is ready |
-| [`dev-utils/mongo/seed-dev.mongodb.js`](dev-utils/mongo/seed-dev.mongodb.js) | Wipes and seeds sample decks/flashcards in MongoDB |
-| [`dev-utils/api-docs-json/download-api-docs.bat`](dev-utils/api-docs-json/download-api-docs.bat) | Downloads OpenAPI JSON from a running API into `dev-utils/api-docs-json/openapi.json` (local file; not committed) |
+En Windows el firewall suele bloquear la entrada al 8080 la primera vez. Hay que permitir Java en redes privadas. El teléfono y el ordenador tienen que estar en la misma Wi-Fi. Algunas redes de invitados aíslan los dispositivos entre sí: misma red, y aun así el teléfono no llega al PC.
 
-Seed example (MongoDB must be running):
+## Red de casa
+
+- No reenvíes el puerto 8080 en el router y no publiques la API en Internet.
+- El tráfico va en HTTP, sin cifrado. En una Wi-Fi de confianza basta para esta prueba.
+- Swagger (`/swagger-ui.html`) y el JSON de OpenAPI (`/v3/api-docs`) describen todas las rutas. Están pensados para quien tiene el servidor delante.
+- Actuator solo expone `/actuator/health`, sin detalles de componentes.
+- El borrado masivo está apagado (`engram.maintenance.enabled=false`). Para activarlo en un ordenador de confianza, pon la propiedad a `true` y reinicia. Cada borrado pide el cuerpo `{ "confirm": "BORRAR" }`. Esa palabra no es una credencial: sale en la documentación en cuanto la ruta existe.
+- Un navegador en la red local puede llamar a `/api/**` desde `localhost`, `127.0.0.1`, `192.168.*`, `10.*` y `172.16.*`–`172.31.*` (el rango del hotspot del iPhone). La app nativa no usa CORS. No se aceptan orígenes `https` ni direcciones públicas.
+
+## Datos de ejemplo
+
+El script borra los mazos y las tarjetas de `engram-decks` y carga unos de muestra. MongoDB tiene que estar en marcha.
 
 ```bat
 mongosh "mongodb://localhost:27017/engram-decks" --file dev-utils\mongo\seed-dev.mongodb.js
 ```
 
-## Check
+## Comprobar
 
-- Health: [http://localhost:8080/actuator/health](http://localhost:8080/actuator/health)
-- Swagger UI: [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html)
-- Base path: `/api/v1`
-- OpenAPI JSON (app running): [http://localhost:8080/v3/api-docs](http://localhost:8080/v3/api-docs)
+- Salud: http://localhost:8080/actuator/health (`{"status":"UP"}`)
+- Swagger: http://localhost:8080/swagger-ui.html
+- Contrato vivo: http://localhost:8080/v3/api-docs
+- Prefijo: `/api/v1`
 
-Swagger UI is the full request and response contract. The routes below are the map.
-
-| Method | Path |
+| Método | Ruta |
 | --- | --- |
 | `GET`, `POST` | `/api/v1/decks` |
 | `GET`, `PUT`, `PATCH`, `DELETE` | `/api/v1/decks/{id}` |
 | `GET`, `POST` | `/api/v1/decks/{deckId}/flashcards` |
+| `PUT` | `/api/v1/decks/{deckId}/flashcards/order` |
+| `PUT` | `/api/v1/decks/{deckId}/flashcards/{flashcardId}/position` |
+| `PUT` | `/api/v1/decks/{deckId}/flashcards/{flashcardId}` |
 | `DELETE` | `/api/v1/decks/{deckId}/flashcards/{flashcardId}` |
 | `GET` | `/api/v1/flashcards/unlinked` |
 | `GET`, `POST` | `/api/v1/flashcards` |
 | `GET`, `PUT`, `PATCH`, `DELETE` | `/api/v1/flashcards/{id}` |
 | `GET` | `/api/v1/tags` |
+| `GET` | `/api/v1/library` |
 | `POST` | `/api/v1/study-sessions/preview` |
 | `POST` | `/api/v1/study-sessions` |
 | `GET` | `/api/v1/maintenance/summary` |
@@ -78,42 +96,58 @@ Swagger UI is the full request and response contract. The routes below are the m
 | `DELETE` | `/api/v1/maintenance/flashcards` |
 | `DELETE` | `/api/v1/maintenance/unlinked` |
 
-Deleting a deck unlinks its flashcards. A flashcard that still belongs to another deck stays there. Maintenance routes are registered only when `engram.maintenance.enabled=true` (the local default). Each wipe requires a JSON body `{ "confirm": "BORRAR" }`. CORS allows localhost and private LAN addresses so a phone running Expo can reach the API; set the flag to `false` before exposing the port beyond that network, because the confirmation word is not a credential. A study-session preview does not create a deck. Saving a session creates a deck and links the existing flashcards. Creating a flashcard with `POST /api/v1/decks/{deckId}/flashcards` links it only to the deck id in the path and ignores `deckIds` in the body.
+`GET /api/v1/library` devuelve todos los mazos y todas las tarjetas en un JSON descargable. Borrar un mazo quita ese id de las tarjetas; una tarjeta que sigue en otro mazo no se borra. `POST /api/v1/decks/{deckId}/flashcards` enlaza la tarjeta solo con el id de la ruta e ignora `deckIds` del cuerpo. `PUT .../flashcards/{flashcardId}` enlaza una tarjeta que ya existe. La vista previa de una sesión de estudio no crea un mazo. Guardarla crea un mazo y enlaza tarjetas existentes. Las rutas de mantenimiento solo existen si `engram.maintenance.enabled=true`. Mientras están apagadas, llamarlas responde 500 con el mensaje genérico, igual que una ruta que no existe. Esa respuesta no incluye la configuración ni el contenido de la base.
+
+## Utilidades
+
+| Archivo | Para qué |
+| --- | --- |
+| `dev-utils/init-api.bat` | Arranca la API. Comprueba Java y que haya algo en el puerto 27017 |
+| `dev-utils/mongo/seed-dev.mongodb.js` | Borra y vuelve a cargar mazos y tarjetas de ejemplo |
+| `dev-utils/api-docs-json/download-api-docs.bat` | Guarda el OpenAPI en `dev-utils/api-docs-json/openapi.json`. Ese archivo no se versiona |
 
 ## Tests
-
-Windows:
 
 ```bat
 mvnw.cmd test
 ```
 
-Unix:
-
 ```sh
 ./mvnw test
 ```
 
-`DeckServiceImplTest`, `FlashcardServiceImplTest`, `StudySessionServiceImplTest`, `MaintenanceServiceImplTest`, `DeckMapperTest`, `TagNormalizerTest`, `DeckCoverRequestValidatorTest`, and `DeckControllerTest` use mocks or MockMvc and do not need MongoDB. `EngramDecksBackendApplicationTests` boots the full application context, so MongoDB must be running.
+Estos tests usan mocks o MockMvc y no necesitan MongoDB: `DeckControllerTest`, `DeckCoverRequestValidatorTest`, `DeckMapperTest`, `FlashcardMapperTest`, `TagNormalizerTest`, `DeckFlashcardSequenceTest`, `DeckServiceImplTest`, `FlashcardServiceImplTest`, `LibraryServiceImplTest`, `MaintenanceServiceImplTest` y `StudySessionServiceImplTest`.
 
-## Layout
+Estos tres arrancan la aplicación contra `mongodb://localhost:27017/engram-decks` y leen o escriben esa base. No los lances contra una biblioteca que quieras conservar. Si MongoDB está parado, el contexto no arranca. Si está en marcha, los tests escriben en esa misma base:
 
-Packages under `com.engramdecks.api`:
+- `EngramDecksBackendApplicationTests`
+- `FlashcardListIntegrationTest`
+- `FlashcardSearchDistinctTagsTest`
 
-| Package | Role |
+Para correr el resto:
+
+```bat
+mvnw.cmd test "-Dtest=!EngramDecksBackendApplicationTests,!FlashcardListIntegrationTest,!FlashcardSearchDistinctTagsTest"
+```
+
+## Paquetes
+
+Bajo `com.engramdecks.api`:
+
+| Paquete | Rol |
 | --- | --- |
-| `config` | Mongo auditing, OpenAPI, and CORS |
-| `controller` | REST endpoints |
-| `dto` | Request and response records |
-| `exception` | Domain exceptions and the global handler |
-| `mapper` | Entity and DTO conversion |
-| `model` | MongoDB documents |
-| `repository` | Spring Data repositories |
-| `service` | Business interfaces and implementations |
+| `config` | Auditoría Mongo, OpenAPI, CORS, migraciones al arrancar, el aviso de IPs y la bandera de mantenimiento |
+| `controller` | Endpoints REST |
+| `dto` | Records de petición y respuesta |
+| `exception` | Excepciones de dominio y el manejador global |
+| `mapper` | Conversión entre documentos y DTOs |
+| `model` | Documentos MongoDB |
+| `repository` | Spring Data |
+| `service` | Interfaces e implementaciones |
 
-Controllers accept request records and return response records. Services map documents to those records.
+Los controladores reciben records de petición y devuelven records de respuesta. El mapeo ocurre en los servicios.
 
-## References
+## Referencias
 
 - [Spring Boot MongoDB](https://docs.spring.io/spring-boot/4.1.2/reference/data/nosql.html#data.nosql.mongodb)
 - [Spring Boot Actuator](https://docs.spring.io/spring-boot/4.1.2/reference/actuator/index.html)

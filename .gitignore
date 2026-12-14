@@ -56,3 +56,12 @@ build/
 
 # Generated OpenAPI snapshot (regenerate with download-api-docs.bat)
 dev-utils/api-docs-json/openapi.json
+
+# Local secrets and key material. None of these belong in Git.
+.env
+.env.*
+application-local.properties
+*.pem
+*.jks
+*.p12
+*.key
