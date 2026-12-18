@@ -44,7 +44,7 @@ La API escucha en el puerto 8080, en todas las interfaces del ordenador. Al arra
 ```text
 Health:  http://localhost:8080/actuator/health
 Swagger: http://localhost:8080/swagger-ui.html
-En el teléfono, misma Wi-Fi:
+In engram-decks-mobile use path:
  http://192.168.x.x:8080
 ```
 
@@ -59,7 +59,7 @@ En Windows el firewall suele bloquear la entrada al 8080 la primera vez. Hay que
 - Swagger (`/swagger-ui.html`) y el JSON de OpenAPI (`/v3/api-docs`) describen todas las rutas. Están pensados para quien tiene el servidor delante.
 - Actuator solo expone `/actuator/health`, sin detalles de componentes.
 - El borrado masivo está apagado (`engram.maintenance.enabled=false`). Para activarlo en un ordenador de confianza, pon la propiedad a `true` y reinicia. Cada borrado pide el cuerpo `{ "confirm": "BORRAR" }`. Esa palabra no es una credencial: sale en la documentación en cuanto la ruta existe.
-- Un navegador en la red local puede llamar a `/api/**` desde `localhost`, `127.0.0.1`, `192.168.*`, `10.*` y `172.16.*`–`172.31.*` (el rango del hotspot del iPhone). La app nativa no usa CORS. No se aceptan orígenes `https` ni direcciones públicas.
+- Un navegador en la red local puede llamar a `/api/**` y a `/actuator/health` desde `localhost`, `127.0.0.1`, `192.168.*`, `10.*` y `172.16.*`–`172.31.*` (el rango del hotspot del iPhone). La app nativa no usa CORS. No se aceptan orígenes `https` ni direcciones públicas.
 
 ## Datos de ejemplo
 

@@ -11,7 +11,6 @@ public record LibraryDeckResponse(
 		DeckCoverResponse cover,
 		List<String> flashcardOrder,
 		Instant createdAt,
-		Instant updatedAt,
-		Instant lastTimeStudiedAt
+		Instant updatedAt
 ) {
 }

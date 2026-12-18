@@ -27,8 +27,7 @@ public class LibraryMapper {
 				new DeckCoverResponse(cover.getType(), cover.getValue()),
 				copyList(deck.getFlashcardOrder()),
 				deck.getCreatedAt(),
-				deck.getUpdatedAt(),
-				deck.getLastTimeStudiedAt());
+				deck.getUpdatedAt());
 	}
 
 	public LibraryFlashcardResponse toFlashcard(Flashcard flashcard) {

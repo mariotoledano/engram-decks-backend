@@ -33,7 +33,7 @@ public class ApiReadyListener {
 		StringBuilder message = new StringBuilder();
 		message.append(System.lineSeparator());
 		message.append("========================================").append(System.lineSeparator());
-		message.append(" Engram Decks API en marcha").append(System.lineSeparator());
+		message.append(" Engram Decks API is up").append(System.lineSeparator());
 		message.append(" Health:  http://localhost:")
 				.append(port)
 				.append("/actuator/health")
@@ -42,9 +42,9 @@ public class ApiReadyListener {
 				.append(port)
 				.append("/swagger-ui.html")
 				.append(System.lineSeparator());
-		message.append(" En el teléfono, misma Wi-Fi:").append(System.lineSeparator());
+		message.append(" In engram-decks-mobile use path:").append(System.lineSeparator());
 		if (lanBaseUrls.isEmpty()) {
-			message.append(" (ninguna IPv4 de red local)").append(System.lineSeparator());
+			message.append(" (no local IPv4 address)").append(System.lineSeparator());
 		} else {
 			for (String url : lanBaseUrls) {
 				message.append(' ').append(url).append(System.lineSeparator());
@@ -59,7 +59,7 @@ public class ApiReadyListener {
 		try {
 			interfaces = NetworkInterface.getNetworkInterfaces();
 		} catch (SocketException exception) {
-			log.warn("No se pudieron leer las direcciones de red", exception);
+			log.warn("Could not read network addresses", exception);
 			return List.of();
 		}
 		if (interfaces == null) {
