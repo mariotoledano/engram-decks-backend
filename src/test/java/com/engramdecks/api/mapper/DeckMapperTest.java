@@ -23,7 +23,7 @@ class DeckMapperTest {
 	}
 
 	@Test
-	void updateKeepsAnExistingCoverWhenTheRequestOmitsIt() {
+	void updateReplacesANullCoverWithTheDefaultColor() {
 		Deck deck = Deck.builder()
 				.name("Old")
 				.cover(new DeckCover(DeckCoverType.COLOR, "#112233"))
@@ -33,7 +33,7 @@ class DeckMapperTest {
 
 		assertEquals("New", deck.getName());
 		assertEquals(DeckCoverType.COLOR, deck.getCover().getType());
-		assertEquals("#112233", deck.getCover().getValue());
+		assertEquals(DeckCover.DEFAULT_COLOR, deck.getCover().getValue());
 	}
 
 }

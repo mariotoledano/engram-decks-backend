@@ -277,6 +277,18 @@ class FlashcardServiceImplTest {
 	}
 
 	@Test
+	void moveRejectsANegativePosition() {
+		Deck deck = Deck.builder().id("deck-1").flashcardOrder(List.of("a")).build();
+		when(deckRepository.findById("deck-1")).thenReturn(Optional.of(deck));
+		when(flashcardRepository.findById("a")).thenReturn(Optional.of(flashcard("a", Set.of("deck-1"))));
+		when(flashcardRepository.findByDeckIdsContaining("deck-1")).thenReturn(List.of(
+				flashcard("a", Set.of("deck-1"))));
+
+		assertThrows(IllegalArgumentException.class, () -> flashcardService.move("deck-1", "a", -1));
+		verify(deckCardOrder, never()).replace(any(), any());
+	}
+
+	@Test
 	void moveRejectsAPositionPastTheEnd() {
 		Deck deck = Deck.builder().id("deck-1").flashcardOrder(List.of("a")).build();
 		when(deckRepository.findById("deck-1")).thenReturn(Optional.of(deck));

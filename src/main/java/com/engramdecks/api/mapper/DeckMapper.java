@@ -27,11 +27,7 @@ public class DeckMapper {
 		deck.setName(request.name());
 		deck.setDescription(request.description());
 		deck.setTags(TagNormalizer.normalize(request.tags()));
-		if (request.cover() != null) {
-			deck.setCover(coverOf(request.cover()));
-		} else if (deck.getCover() == null) {
-			deck.setCover(DeckCover.defaultColor());
-		}
+		deck.setCover(coverOf(request.cover()));
 	}
 
 	public void patch(Deck deck, PatchDeckRequest request) {

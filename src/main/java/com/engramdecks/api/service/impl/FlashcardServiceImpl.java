@@ -73,7 +73,7 @@ public class FlashcardServiceImpl implements FlashcardService {
 		if (from < 0) {
 			throw new IllegalArgumentException("Flashcard is not in this deck");
 		}
-		if (position >= order.size()) {
+		if (position < 0 || position >= order.size()) {
 			throw new IllegalArgumentException("Position is outside the deck");
 		}
 		boolean dirty = !order.equals(storedOrder(deck));
