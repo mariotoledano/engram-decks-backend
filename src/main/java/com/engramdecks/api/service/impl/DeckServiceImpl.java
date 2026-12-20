@@ -30,27 +30,27 @@ public class DeckServiceImpl implements DeckService {
 	@Override
 	public List<DeckResponse> findAll() {
 		return deckRepository.findAll().stream()
-				.map(deckMapper::toResponse)
+				.map(this::toResponse)
 				.toList();
 	}
 
 	@Override
 	public DeckResponse findById(String id) {
-		return deckMapper.toResponse(findDeck(id));
+		return toResponse(findDeck(id));
 	}
 
 	@Override
 	public DeckResponse create(CreateDeckRequest request) {
-		log.info("Creating deck");
 		Deck deck = deckRepository.save(deckMapper.toEntity(request));
-		return deckMapper.toResponse(deck);
+		log.info("Created deck {}", deck.getId());
+		return toResponse(deck);
 	}
 
 	@Override
 	public DeckResponse update(String id, UpdateDeckRequest request) {
 		Deck deck = findDeck(id);
 		deckMapper.update(deck, request);
-		return deckMapper.toResponse(deckRepository.save(deck));
+		return toResponse(deckRepository.save(deck));
 	}
 
 	@Override
@@ -58,15 +58,29 @@ public class DeckServiceImpl implements DeckService {
 		validatePatch(request);
 		Deck deck = findDeck(id);
 		deckMapper.patch(deck, request);
-		return deckMapper.toResponse(deckRepository.save(deck));
+		return toResponse(deckRepository.save(deck));
 	}
 
 	@Override
 	public void delete(String id) {
 		findDeck(id);
-		log.info("Deleting deck {} and its flashcards", id);
-		flashcardRepository.deleteByDeckId(id);
+		log.info("Deleting deck {} and unlinking its flashcards", id);
+		flashcardRepository.pullDeckId(id);
 		deckRepository.deleteById(id);
+	}
+
+	@Override
+	public void deleteAll() {
+		List<String> ids = deckRepository.findAll().stream()
+				.map(deck -> deck.getId())
+				.toList();
+		for (String id : ids) {
+			delete(id);
+		}
+	}
+
+	private DeckResponse toResponse(Deck deck) {
+		return deckMapper.toResponse(deck, flashcardRepository.countByDeckIdsContaining(deck.getId()));
 	}
 
 	private Deck findDeck(String id) {

@@ -1,10 +1,12 @@
 package com.engramdecks.api.exception;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -25,9 +27,11 @@ public class GlobalExceptionHandler {
 
 	@ExceptionHandler(MethodArgumentNotValidException.class)
 	public ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException exception) {
-		List<String> details = exception.getBindingResult().getFieldErrors().stream()
-				.map(fieldError -> fieldError.getField() + ": " + fieldError.getDefaultMessage())
-				.toList();
+		List<String> details = new ArrayList<>();
+		exception.getBindingResult().getFieldErrors()
+				.forEach(fieldError -> details.add(fieldError.getField() + ": " + fieldError.getDefaultMessage()));
+		exception.getBindingResult().getGlobalErrors()
+				.forEach(objectError -> details.add(objectError.getDefaultMessage()));
 		return ResponseEntity.badRequest()
 				.body(error(HttpStatus.BAD_REQUEST, "Validation failed", details));
 	}
@@ -36,6 +40,12 @@ public class GlobalExceptionHandler {
 	public ResponseEntity<ErrorResponse> handleIllegalArgument(IllegalArgumentException exception) {
 		return ResponseEntity.badRequest()
 				.body(error(HttpStatus.BAD_REQUEST, exception.getMessage(), List.of()));
+	}
+
+	@ExceptionHandler(HttpMessageNotReadableException.class)
+	public ResponseEntity<ErrorResponse> handleUnreadable(HttpMessageNotReadableException exception) {
+		return ResponseEntity.badRequest()
+				.body(error(HttpStatus.BAD_REQUEST, "Malformed request body", List.of()));
 	}
 
 	@ExceptionHandler(Exception.class)
