@@ -10,9 +10,11 @@ import org.springframework.stereotype.Service;
 import com.engramdecks.api.dto.response.LibraryDeckResponse;
 import com.engramdecks.api.dto.response.LibraryFileResponse;
 import com.engramdecks.api.dto.response.LibraryFlashcardResponse;
+import com.engramdecks.api.dto.response.LibraryTagResponse;
 import com.engramdecks.api.mapper.LibraryMapper;
 import com.engramdecks.api.repository.DeckRepository;
 import com.engramdecks.api.repository.FlashcardRepository;
+import com.engramdecks.api.repository.TagRepository;
 import com.engramdecks.api.service.LibraryDownload;
 import com.engramdecks.api.service.LibraryService;
 
@@ -22,6 +24,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class LibraryServiceImpl implements LibraryService {
 
+	private final TagRepository tagRepository;
 	private final DeckRepository deckRepository;
 	private final FlashcardRepository flashcardRepository;
 	private final LibraryMapper libraryMapper;
@@ -31,6 +34,9 @@ public class LibraryServiceImpl implements LibraryService {
 	@Override
 	public LibraryDownload download() {
 		String databaseName = mongoTemplate.getDb().getName();
+		List<LibraryTagResponse> tags = tagRepository.findAllByOrderByNameAsc().stream()
+				.map(libraryMapper::toTag)
+				.toList();
 		List<LibraryDeckResponse> decks = deckRepository.findAll().stream()
 				.map(libraryMapper::toDeck)
 				.toList();
@@ -38,7 +44,7 @@ public class LibraryServiceImpl implements LibraryService {
 				.map(libraryMapper::toFlashcard)
 				.toList();
 		return new LibraryDownload(
-				new LibraryFileResponse(databaseName, decks, flashcards),
+				new LibraryFileResponse(databaseName, tags, decks, flashcards),
 				filename(databaseName, LocalDate.now(clock)));
 	}
 

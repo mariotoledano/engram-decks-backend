@@ -16,9 +16,15 @@ public interface FlashcardRepository extends MongoRepository<Flashcard, String> 
 
 	long countByDeckIdsContaining(String deckId);
 
+	long countByTagIdsContaining(String tagId);
+
 	@Query("{ 'deckIds': ?0 }")
 	@Update("{ '$pull': { 'deckIds': ?0 } }")
 	void pullDeckId(String deckId);
+
+	@Query("{ 'tagIds': ?0 }")
+	@Update("{ '$pull': { 'tagIds': ?0 } }")
+	void pullTagId(String tagId);
 
 	@Query(UNLINKED)
 	List<Flashcard> findUnlinked();

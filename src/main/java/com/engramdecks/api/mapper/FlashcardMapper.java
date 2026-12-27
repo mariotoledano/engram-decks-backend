@@ -2,8 +2,8 @@ package com.engramdecks.api.mapper;
 
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
-import java.util.TreeSet;
 
 import org.springframework.stereotype.Component;
 
@@ -12,70 +12,63 @@ import com.engramdecks.api.dto.request.PatchFlashcardRequest;
 import com.engramdecks.api.dto.request.UpdateFlashcardRequest;
 import com.engramdecks.api.dto.response.FlashcardResponse;
 import com.engramdecks.api.model.Flashcard;
+import com.engramdecks.api.model.Tag;
+
+import lombok.RequiredArgsConstructor;
 
 @Component
+@RequiredArgsConstructor
 public class FlashcardMapper {
 
-	public Flashcard toEntity(Set<String> deckIds, CreateFlashcardRequest request) {
+	private final TagMapper tagMapper;
+
+	public Flashcard toEntity(Set<String> deckIds, CreateFlashcardRequest request, Set<String> tagIds) {
 		return Flashcard.builder()
-				.deckIds(copyDeckIds(deckIds))
+				.deckIds(copyIds(deckIds))
 				.front(request.front())
 				.back(request.back())
-				.tags(TagNormalizer.normalize(request.tags()))
+				.tagIds(copyIds(tagIds))
 				.build();
 	}
 
-	public void update(Flashcard flashcard, UpdateFlashcardRequest request, Set<String> deckIds) {
+	public void update(Flashcard flashcard, UpdateFlashcardRequest request, Set<String> deckIds, Set<String> tagIds) {
 		flashcard.setFront(request.front());
 		flashcard.setBack(request.back());
-		flashcard.setDeckIds(copyDeckIds(deckIds));
-		flashcard.setTags(TagNormalizer.normalize(request.tags()));
+		flashcard.setDeckIds(copyIds(deckIds));
+		flashcard.setTagIds(copyIds(tagIds));
 	}
 
-	public void patch(Flashcard flashcard, PatchFlashcardRequest request) {
+	public void patch(Flashcard flashcard, PatchFlashcardRequest request, Set<String> tagIds) {
 		if (request.front() != null) {
 			flashcard.setFront(request.front());
 		}
 		if (request.back() != null) {
 			flashcard.setBack(request.back());
 		}
-		if (request.tags() != null) {
-			flashcard.setTags(TagNormalizer.normalize(request.tags()));
+		if (tagIds != null) {
+			flashcard.setTagIds(copyIds(tagIds));
 		}
 	}
 
-	public FlashcardResponse toResponse(Flashcard flashcard) {
-		return toResponse(flashcard, null);
+	public FlashcardResponse toResponse(Flashcard flashcard, Map<String, Tag> tagsById) {
+		return toResponse(flashcard, null, tagsById);
 	}
 
-	public FlashcardResponse toResponse(Flashcard flashcard, Integer position) {
+	public FlashcardResponse toResponse(Flashcard flashcard, Integer position, Map<String, Tag> tagsById) {
 		Set<String> deckIds = flashcard.getDeckIds();
 		return new FlashcardResponse(
 				flashcard.getId(),
 				deckIds == null ? List.of() : List.copyOf(deckIds),
 				flashcard.getFront(),
 				flashcard.getBack(),
-				copyTags(flashcard.getTags()),
+				tagMapper.toSummaries(flashcard.getTagIds(), tagsById),
 				flashcard.getCreatedAt(),
 				flashcard.getUpdatedAt(),
 				position);
 	}
 
-	private List<String> copyTags(Set<String> tags) {
-		if (tags == null || tags.isEmpty()) {
-			return List.of();
-		}
-		TreeSet<String> sorted = new TreeSet<>();
-		for (String tag : tags) {
-			if (tag != null) {
-				sorted.add(tag);
-			}
-		}
-		return List.copyOf(sorted);
-	}
-
-	private Set<String> copyDeckIds(Set<String> deckIds) {
-		return deckIds == null ? new LinkedHashSet<>() : new LinkedHashSet<>(deckIds);
+	private static Set<String> copyIds(Set<String> ids) {
+		return ids == null ? new LinkedHashSet<>() : new LinkedHashSet<>(ids);
 	}
 
 }

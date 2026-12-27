@@ -4,12 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-import org.bson.Document;
 import org.springframework.data.mongodb.core.MongoTemplate;
-import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
-import org.springframework.data.mongodb.core.schema.JsonSchemaObject;
 import org.springframework.stereotype.Component;
 
 import com.engramdecks.api.dto.request.TagMatch;
@@ -23,13 +20,13 @@ public class FlashcardSearch {
 
 	private final MongoTemplate mongoTemplate;
 
-	public List<Flashcard> find(Set<String> tags, TagMatch match, List<String> deckIds, String query) {
+	public List<Flashcard> find(Set<String> tagIds, TagMatch match, List<String> deckIds, String query) {
 		List<Criteria> criteria = new ArrayList<>();
-		if (tags != null && !tags.isEmpty()) {
+		if (tagIds != null && !tagIds.isEmpty()) {
 			if (match == TagMatch.ALL) {
-				criteria.add(Criteria.where(Flashcard::getTags).all(tags));
+				criteria.add(Criteria.where(Flashcard::getTagIds).all(tagIds));
 			} else {
-				criteria.add(Criteria.where(Flashcard::getTags).in(tags));
+				criteria.add(Criteria.where(Flashcard::getTagIds).in(tagIds));
 			}
 		}
 		if (deckIds != null && !deckIds.isEmpty()) {
@@ -47,22 +44,6 @@ public class FlashcardSearch {
 			mongoQuery.addCriteria(new Criteria().andOperator(criteria));
 		}
 		return mongoTemplate.find(mongoQuery, Flashcard.class);
-	}
-
-	public List<String> distinctTags() {
-		// findDistinct decodes every value as a string and fails when a stored tag is BSON
-		// undefined, null, or another non-string type.
-		Aggregation aggregation = Aggregation.newAggregation(
-				Aggregation.unwind("tags"),
-				Aggregation.match(Criteria.where("tags").type(JsonSchemaObject.Type.stringType())),
-				Aggregation.group("tags"));
-		return mongoTemplate.aggregate(aggregation, Flashcard.class, Document.class).getMappedResults().stream()
-				.map(document -> document.getString("_id"))
-				.filter(tag -> tag != null && !tag.isBlank())
-				.map(String::trim)
-				.distinct()
-				.sorted()
-				.toList();
 	}
 
 }

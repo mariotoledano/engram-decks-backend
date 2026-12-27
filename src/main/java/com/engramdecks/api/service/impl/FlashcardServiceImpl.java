@@ -1,6 +1,7 @@
 package com.engramdecks.api.service.impl;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -17,9 +18,11 @@ import com.engramdecks.api.exception.ResourceNotFoundException;
 import com.engramdecks.api.mapper.FlashcardMapper;
 import com.engramdecks.api.model.Deck;
 import com.engramdecks.api.model.Flashcard;
+import com.engramdecks.api.model.Tag;
 import com.engramdecks.api.repository.DeckRepository;
 import com.engramdecks.api.repository.FlashcardRepository;
 import com.engramdecks.api.service.FlashcardService;
+import com.engramdecks.api.service.TagService;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -31,13 +34,16 @@ public class FlashcardServiceImpl implements FlashcardService {
 
 	private final FlashcardRepository flashcardRepository;
 	private final DeckRepository deckRepository;
+	private final TagService tagService;
 	private final FlashcardMapper flashcardMapper;
 	private final DeckCardOrder deckCardOrder;
 
 	@Override
 	public List<FlashcardResponse> findAll() {
-		return flashcardRepository.findAll().stream()
-				.map(flashcardMapper::toResponse)
+		List<Flashcard> flashcards = flashcardRepository.findAll();
+		Map<String, Tag> tagsById = loadTags(flashcards);
+		return flashcards.stream()
+				.map(card -> flashcardMapper.toResponse(card, tagsById))
 				.toList();
 	}
 
@@ -95,32 +101,36 @@ public class FlashcardServiceImpl implements FlashcardService {
 		List<Flashcard> flashcards = trimmed.isEmpty()
 				? flashcardRepository.findUnlinked()
 				: flashcardRepository.findUnlinkedMatching(RegexEscaper.escape(trimmed));
+		Map<String, Tag> tagsById = loadTags(flashcards);
 		return flashcards.stream()
-				.map(flashcardMapper::toResponse)
+				.map(card -> flashcardMapper.toResponse(card, tagsById))
 				.toList();
 	}
 
 	@Override
 	public FlashcardResponse findById(String id) {
-		return flashcardMapper.toResponse(findFlashcard(id));
+		Flashcard flashcard = findFlashcard(id);
+		return flashcardMapper.toResponse(flashcard, tagService.findByIds(flashcard.getTagIds()));
 	}
 
 	@Override
 	public FlashcardResponse create(String deckId, CreateFlashcardRequest request) {
 		requireDeck(deckId);
+		Set<String> tagIds = tagService.requireTags(request.tagIds());
 		log.info("Creating flashcard in deck {}", deckId);
-		Flashcard flashcard = flashcardRepository.save(flashcardMapper.toEntity(Set.of(deckId), request));
+		Flashcard flashcard = flashcardRepository.save(flashcardMapper.toEntity(Set.of(deckId), request, tagIds));
 		linkNewCard(flashcard);
-		return flashcardMapper.toResponse(flashcard);
+		return flashcardMapper.toResponse(flashcard, tagService.findByIds(tagIds));
 	}
 
 	@Override
 	public FlashcardResponse create(CreateFlashcardRequest request) {
 		Set<String> deckIds = requireDecks(request.deckIds());
+		Set<String> tagIds = tagService.requireTags(request.tagIds());
 		log.info("Creating flashcard in {} decks", deckIds.size());
-		Flashcard flashcard = flashcardRepository.save(flashcardMapper.toEntity(deckIds, request));
+		Flashcard flashcard = flashcardRepository.save(flashcardMapper.toEntity(deckIds, request, tagIds));
 		linkNewCard(flashcard);
-		return flashcardMapper.toResponse(flashcard);
+		return flashcardMapper.toResponse(flashcard, tagService.findByIds(tagIds));
 	}
 
 	@Override
@@ -128,18 +138,21 @@ public class FlashcardServiceImpl implements FlashcardService {
 		Flashcard flashcard = findFlashcard(id);
 		Set<String> previousDeckIds = copyDeckIds(flashcard.getDeckIds());
 		Set<String> deckIds = requireDecks(request.deckIds());
-		flashcardMapper.update(flashcard, request, deckIds);
+		Set<String> tagIds = tagService.requireTags(request.tagIds());
+		flashcardMapper.update(flashcard, request, deckIds, tagIds);
 		Flashcard saved = flashcardRepository.save(flashcard);
 		deckCardOrder.sync(saved.getId(), previousDeckIds, saved.getDeckIds());
-		return flashcardMapper.toResponse(saved);
+		return flashcardMapper.toResponse(saved, tagService.findByIds(saved.getTagIds()));
 	}
 
 	@Override
 	public FlashcardResponse patch(String id, PatchFlashcardRequest request) {
 		validatePatch(request);
 		Flashcard flashcard = findFlashcard(id);
-		flashcardMapper.patch(flashcard, request);
-		return flashcardMapper.toResponse(flashcardRepository.save(flashcard));
+		Set<String> tagIds = request.tagIds() != null ? tagService.requireTags(request.tagIds()) : null;
+		flashcardMapper.patch(flashcard, request, tagIds);
+		Flashcard saved = flashcardRepository.save(flashcard);
+		return flashcardMapper.toResponse(saved, tagService.findByIds(saved.getTagIds()));
 	}
 
 	@Override
@@ -179,6 +192,16 @@ public class FlashcardServiceImpl implements FlashcardService {
 		deckCardOrder.removeFrom(deckIds, id);
 	}
 
+	private Map<String, Tag> loadTags(List<Flashcard> flashcards) {
+		Set<String> allIds = new HashSet<>();
+		for (Flashcard flashcard : flashcards) {
+			if (flashcard.getTagIds() != null) {
+				allIds.addAll(flashcard.getTagIds());
+			}
+		}
+		return tagService.findByIds(allIds);
+	}
+
 	private Flashcard findFlashcard(String id) {
 		return flashcardRepository.findById(id)
 				.orElseThrow(() -> new ResourceNotFoundException("Flashcard not found with id: " + id));
@@ -194,6 +217,7 @@ public class FlashcardServiceImpl implements FlashcardService {
 	}
 
 	private List<FlashcardResponse> inOrder(List<Flashcard> members, List<String> order) {
+		Map<String, Tag> tagsById = loadTags(members);
 		Map<String, Flashcard> byId = new LinkedHashMap<>();
 		for (Flashcard member : members) {
 			if (member.getId() != null) {
@@ -204,7 +228,7 @@ public class FlashcardServiceImpl implements FlashcardService {
 		for (int index = 0; index < order.size(); index++) {
 			Flashcard card = byId.get(order.get(index));
 			if (card != null) {
-				responses.add(flashcardMapper.toResponse(card, index));
+				responses.add(flashcardMapper.toResponse(card, index, tagsById));
 			}
 		}
 		return List.copyOf(responses);

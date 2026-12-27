@@ -1,11 +1,12 @@
-// Local development seed only. Wipes decks and flashcards in engram-decks.
+// Local development seed only. Wipes tags, decks and flashcards in engram-decks.
 // Run from repo root:
 //   mongosh "mongodb://localhost:27017/engram-decks" --file dev-utils/mongo/seed-dev.mongodb.js
 // Compass: use engram-decks, open Mongosh, paste this entire file and run.
 //
-// Documents match Deck and Flashcard:
-//   decks: name, description, tags, cover { type, value }, createdAt, updatedAt, lastTimeStudiedAt?
-//   flashcards: deckIds[], front, back, tags, createdAt, updatedAt
+// Documents match Tag, Deck and Flashcard:
+//   tags: name, createdAt, updatedAt
+//   decks: name, description, tagIds[], cover { type, value }, createdAt, updatedAt, lastTimeStudiedAt?
+//   flashcards: deckIds[], front, back, tagIds[], createdAt, updatedAt
 // A flashcard can belong to several decks. Card counts are derived from deckIds.
 
 const now = new Date();
@@ -654,19 +655,51 @@ function createDeck(def) {
 	return { key: def.key, idHex: id.toString(), doc, cards: def.cards };
 }
 
+db.tags.deleteMany({});
 db.decks.deleteMany({});
 db.flashcards.deleteMany({});
 
-const deckRecords = DECK_DEFS.map(createDeck);
-const deckIdByKey = Object.fromEntries(deckRecords.map((record) => [record.key, record.idHex]));
+const tagIdByName = new Map();
+const tagDocs = [];
 
-db.decks.insertMany(deckRecords.map((record) => record.doc));
+function ensureTagIds(names) {
+	const ids = [];
+	const seen = new Set();
+	for (const raw of names ?? []) {
+		const name = String(raw).trim().toLowerCase();
+		if (!name || seen.has(name)) {
+			continue;
+		}
+		seen.add(name);
+		let idHex = tagIdByName.get(name);
+		if (!idHex) {
+			const id = new ObjectId();
+			idHex = id.toString();
+			tagIdByName.set(name, idHex);
+			tagDocs.push({
+				_id: id,
+				name,
+				createdAt: now,
+				updatedAt: now,
+			});
+		}
+		ids.push(idHex);
+	}
+	return ids;
+}
+
+const deckRecords = DECK_DEFS.map(createDeck).map((record) => {
+	const tagIds = ensureTagIds(record.doc.tags);
+	const { tags, ...rest } = record.doc;
+	return { ...record, doc: { ...rest, tagIds }, rawTags: tags };
+});
+const deckIdByKey = Object.fromEntries(deckRecords.map((record) => [record.key, record.idHex]));
 
 const flashcards = deckRecords.flatMap((record) =>
 	record.cards.map((card) => ({
 		_id: new ObjectId(),
 		deckIds: [record.idHex],
-		tags: card.tags ?? record.doc.tags,
+		tagIds: ensureTagIds(card.tags ?? record.rawTags),
 		front: card.front,
 		back: card.back,
 		createdAt: record.doc.createdAt,
@@ -685,16 +718,21 @@ const sharedDeckIds = SHARED_DECK_KEYS.map((key) => {
 flashcards.push({
 	_id: new ObjectId(),
 	deckIds: sharedDeckIds,
-	tags: ["repaso", "memoria", "compartida", "seed", "metodo"],
+	tagIds: ensureTagIds(["repaso", "memoria", "compartida", "seed", "metodo"]),
 	front: SHARED_FRONT,
 	back: SHARED_BACK,
 	createdAt: daysAgo(1),
 	updatedAt: now,
 });
 
+if (tagDocs.length > 0) {
+	db.tags.insertMany(tagDocs);
+}
+db.decks.insertMany(deckRecords.map((record) => record.doc));
 db.flashcards.insertMany(flashcards);
 
 print("Seed complete.");
+print(`Tags: ${tagDocs.length}`);
 print(`Decks: ${deckRecords.length}`);
 deckRecords.forEach((record) => {
 	const ownCards = record.cards.length;

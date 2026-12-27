@@ -7,17 +7,11 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record PreviewStudySessionRequest(
-		@Size(max = 20, message = "Tags must contain at most 20 items")
-		Set<
-				@NotBlank(message = "Tag must not be blank")
-				@Size(max = 40, message = "Tag must be at most 40 characters")
-				@Pattern(regexp = "^[\\p{L}\\p{N} _-]+$", message = "Tag contains invalid characters")
-				String
-		> tags,
+		@Size(max = 20, message = "Tag ids must contain at most 20 items")
+		Set<@NotBlank(message = "Tag id must not be blank") String> tagIds,
 
 		TagMatch match,
 

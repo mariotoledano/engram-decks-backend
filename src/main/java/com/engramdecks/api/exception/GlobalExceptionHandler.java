@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -23,6 +24,18 @@ public class GlobalExceptionHandler {
 	public ResponseEntity<ErrorResponse> handleNotFound(ResourceNotFoundException exception) {
 		return ResponseEntity.status(HttpStatus.NOT_FOUND)
 				.body(error(HttpStatus.NOT_FOUND, exception.getMessage(), List.of()));
+	}
+
+	@ExceptionHandler(ResourceConflictException.class)
+	public ResponseEntity<ErrorResponse> handleConflict(ResourceConflictException exception) {
+		return ResponseEntity.status(HttpStatus.CONFLICT)
+				.body(error(HttpStatus.CONFLICT, exception.getMessage(), List.of()));
+	}
+
+	@ExceptionHandler(DuplicateKeyException.class)
+	public ResponseEntity<ErrorResponse> handleDuplicateKey(DuplicateKeyException exception) {
+		return ResponseEntity.status(HttpStatus.CONFLICT)
+				.body(error(HttpStatus.CONFLICT, "Resource already exists", List.of()));
 	}
 
 	@ExceptionHandler(MethodArgumentNotValidException.class)

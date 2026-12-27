@@ -5,7 +5,6 @@ import java.util.Set;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record SaveStudySessionRequest(
@@ -16,13 +15,8 @@ public record SaveStudySessionRequest(
 		@Size(max = 2000, message = "Description must be at most 2000 characters")
 		String description,
 
-		@Size(max = 20, message = "Tags must contain at most 20 items")
-		Set<
-				@NotBlank(message = "Tag must not be blank")
-				@Size(max = 40, message = "Tag must be at most 40 characters")
-				@Pattern(regexp = "^[\\p{L}\\p{N} _-]+$", message = "Tag contains invalid characters")
-				String
-		> tags,
+		@Size(max = 30, message = "Tag ids must contain at most 30 items")
+		Set<@NotBlank(message = "Tag id must not be blank") String> tagIds,
 
 		@NotEmpty(message = "At least one flashcard is required")
 		@Size(max = 200, message = "A session can contain at most 200 flashcards")

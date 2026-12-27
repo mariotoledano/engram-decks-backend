@@ -3,6 +3,7 @@ package com.engramdecks.api.service.impl;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -10,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -25,11 +27,14 @@ import com.engramdecks.api.dto.request.SaveStudySessionRequest;
 import com.engramdecks.api.dto.request.TagMatch;
 import com.engramdecks.api.dto.response.DeckResponse;
 import com.engramdecks.api.dto.response.StudySessionPreviewResponse;
+import com.engramdecks.api.dto.response.TagSummaryResponse;
 import com.engramdecks.api.exception.ResourceNotFoundException;
 import com.engramdecks.api.mapper.FlashcardMapper;
+import com.engramdecks.api.mapper.TagMapper;
 import com.engramdecks.api.model.Flashcard;
 import com.engramdecks.api.repository.FlashcardRepository;
 import com.engramdecks.api.service.DeckService;
+import com.engramdecks.api.service.TagService;
 
 @ExtendWith(MockitoExtension.class)
 class StudySessionServiceImplTest {
@@ -41,6 +46,9 @@ class StudySessionServiceImplTest {
 	private FlashcardRepository flashcardRepository;
 
 	@Mock
+	private TagService tagService;
+
+	@Mock
 	private DeckService deckService;
 
 	@Mock
@@ -50,23 +58,25 @@ class StudySessionServiceImplTest {
 
 	@BeforeEach
 	void setUp() {
+		lenient().when(tagService.findByIds(any())).thenReturn(Map.of());
 		studySessionService = new StudySessionServiceImpl(
 				flashcardSearch,
 				flashcardRepository,
-				new FlashcardMapper(),
+				tagService,
+				new FlashcardMapper(new TagMapper()),
 				deckService,
 				deckCardOrder);
 	}
 
 	@Test
 	void previewLimitsWithoutPersisting() {
-		when(flashcardSearch.find(Set.of("java"), TagMatch.ANY, List.of(), null)).thenReturn(List.of(
+		when(flashcardSearch.find(Set.of("tag-java"), TagMatch.ANY, List.of(), null)).thenReturn(List.of(
 				flashcard("a"),
 				flashcard("b"),
 				flashcard("c")));
 
 		StudySessionPreviewResponse result = studySessionService.preview(new PreviewStudySessionRequest(
-				Set.of(" Java "),
+				Set.of(" tag-java "),
 				TagMatch.ANY,
 				2,
 				false,
@@ -81,10 +91,11 @@ class StudySessionServiceImplTest {
 
 	@Test
 	void previewPassesAllMatch() {
-		when(flashcardSearch.find(Set.of("java", "spring"), TagMatch.ALL, List.of("deck-1"), "spring")).thenReturn(List.of());
+		when(flashcardSearch.find(Set.of("tag-java", "tag-spring"), TagMatch.ALL, List.of("deck-1"), "spring"))
+				.thenReturn(List.of());
 
 		StudySessionPreviewResponse result = studySessionService.preview(new PreviewStudySessionRequest(
-				Set.of("Spring", "java"),
+				Set.of("tag-spring", "tag-java"),
 				TagMatch.ALL,
 				10,
 				false,
@@ -99,16 +110,17 @@ class StudySessionServiceImplTest {
 	void saveLinksExistingFlashcardsAndDoesNotCopyThem() {
 		Flashcard flashcard = flashcard("card-1");
 		flashcard.setDeckIds(new HashSet<>(Set.of("old")));
+		List<TagSummaryResponse> tags = List.of(new TagSummaryResponse("tag-java", "java"));
 		when(flashcardRepository.findById("card-1")).thenReturn(Optional.of(flashcard));
-		when(deckService.create(new CreateDeckRequest("Repaso", null, Set.of("Java"), null)))
-				.thenReturn(new DeckResponse("deck-new", "Repaso", null, Set.of("java"), null, null, null, null, 0));
+		when(deckService.create(new CreateDeckRequest("Repaso", null, Set.of("tag-java"), null)))
+				.thenReturn(new DeckResponse("deck-new", "Repaso", null, tags, null, null, null, null, 0));
 		when(deckService.findById("deck-new"))
-				.thenReturn(new DeckResponse("deck-new", "Repaso", null, Set.of("java"), null, null, null, null, 1));
+				.thenReturn(new DeckResponse("deck-new", "Repaso", null, tags, null, null, null, null, 1));
 
 		var saved = studySessionService.save(new SaveStudySessionRequest(
 				"Repaso",
 				null,
-				Set.of("Java"),
+				Set.of("tag-java"),
 				List.of("card-1", "card-1")));
 
 		assertEquals("deck-new", saved.id());

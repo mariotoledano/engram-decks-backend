@@ -10,7 +10,7 @@ public record FlashcardResponse(
 		List<String> deckIds,
 		String front,
 		String back,
-		List<String> tags,
+		List<TagSummaryResponse> tags,
 		Instant createdAt,
 		Instant updatedAt,
 		@Schema(description = "Zero-based position inside a deck. Null when the card is not returned as part of one deck.",

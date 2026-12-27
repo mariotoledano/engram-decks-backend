@@ -46,9 +46,9 @@ public class MaintenanceController {
 	@GetMapping("/flashcards")
 	public ResponseEntity<List<FlashcardResponse>> findFlashcards(
 			@RequestParam(name = "q", required = false) String query,
-			@RequestParam(name = "tag", required = false) String tag,
+			@RequestParam(name = "tagId", required = false) String tagId,
 			@RequestParam(name = "deckId", required = false) String deckId) {
-		return ResponseEntity.ok(maintenanceService.findFlashcards(query, tag, deckId));
+		return ResponseEntity.ok(maintenanceService.findFlashcards(query, tagId, deckId));
 	}
 
 	@Operation(summary = "Delete every deck and unlink its flashcards")

@@ -63,7 +63,7 @@ En Windows el firewall suele bloquear la entrada al 8080 la primera vez. Hay que
 
 ## Datos de ejemplo
 
-El script borra los mazos y las tarjetas de `engram-decks` y carga unos de muestra. MongoDB tiene que estar en marcha.
+El script borra las etiquetas, los mazos y las tarjetas de `engram-decks` y carga unos de muestra. MongoDB tiene que estar en marcha.
 
 ```bat
 mongosh "mongodb://localhost:27017/engram-decks" --file dev-utils\mongo\seed-dev.mongodb.js
@@ -88,7 +88,8 @@ mongosh "mongodb://localhost:27017/engram-decks" --file dev-utils\mongo\seed-dev
 | `GET` | `/api/v1/flashcards/unlinked` |
 | `GET`, `POST` | `/api/v1/flashcards` |
 | `GET`, `PUT`, `PATCH`, `DELETE` | `/api/v1/flashcards/{id}` |
-| `GET` | `/api/v1/tags` |
+| `GET`, `POST` | `/api/v1/tags` |
+| `GET`, `PUT`, `DELETE` | `/api/v1/tags/{id}` |
 | `GET` | `/api/v1/library` |
 | `POST` | `/api/v1/study-sessions/preview` |
 | `POST` | `/api/v1/study-sessions` |
@@ -98,14 +99,14 @@ mongosh "mongodb://localhost:27017/engram-decks" --file dev-utils\mongo\seed-dev
 | `DELETE` | `/api/v1/maintenance/flashcards` |
 | `DELETE` | `/api/v1/maintenance/unlinked` |
 
-`GET /api/v1/library` devuelve todos los mazos y todas las tarjetas en un JSON descargable. Borrar un mazo quita ese id de las tarjetas; una tarjeta que sigue en otro mazo no se borra. `POST /api/v1/decks/{deckId}/flashcards` enlaza la tarjeta solo con el id de la ruta e ignora `deckIds` del cuerpo. `PUT .../flashcards/{flashcardId}` enlaza una tarjeta que ya existe. La vista previa de una sesión de estudio no crea un mazo. Guardarla crea un mazo y enlaza tarjetas existentes. Las rutas de mantenimiento solo existen si `engram.maintenance.enabled=true`. Mientras están apagadas, llamarlas responde 500 con el mensaje genérico, igual que una ruta que no existe. Esa respuesta no incluye la configuración ni el contenido de la base.
+`GET /api/v1/library` devuelve todas las etiquetas, todos los mazos y todas las tarjetas en un JSON descargable (`tags` en la raíz, `tagIds` en mazos y tarjetas). Borrar una etiqueta la desvincula de mazos y tarjetas sin borrarlos. Borrar un mazo quita ese id de las tarjetas; una tarjeta que sigue en otro mazo no se borra. `POST /api/v1/decks/{deckId}/flashcards` enlaza la tarjeta solo con el id de la ruta e ignora `deckIds` del cuerpo. `PUT .../flashcards/{flashcardId}` enlaza una tarjeta que ya existe. La vista previa de una sesión de estudio no crea un mazo. Guardarla crea un mazo y enlaza tarjetas existentes. Las rutas de mantenimiento solo existen si `engram.maintenance.enabled=true`. Mientras están apagadas, llamarlas responde 500 con el mensaje genérico, igual que una ruta que no existe. Esa respuesta no incluye la configuración ni el contenido de la base.
 
 ## Utilidades
 
 | Archivo | Para qué |
 | --- | --- |
 | `dev-utils/init-api.bat` | Arranca la API. Comprueba Java y que haya algo en el puerto 27017 |
-| `dev-utils/mongo/seed-dev.mongodb.js` | Borra y vuelve a cargar mazos y tarjetas de ejemplo |
+| `dev-utils/mongo/seed-dev.mongodb.js` | Borra y vuelve a cargar etiquetas, mazos y tarjetas de ejemplo |
 | `dev-utils/api-docs-json/download-api-docs.bat` | Guarda el OpenAPI en `dev-utils/api-docs-json/openapi.json`. Ese archivo no se versiona |
 
 ## Tests
@@ -118,18 +119,17 @@ mvnw.cmd test
 ./mvnw test
 ```
 
-Estos tests usan mocks o MockMvc y no necesitan MongoDB: `DeckControllerTest`, `DeckCoverRequestValidatorTest`, `DeckMapperTest`, `FlashcardMapperTest`, `TagNormalizerTest`, `DeckFlashcardSequenceTest`, `DeckServiceImplTest`, `FlashcardServiceImplTest`, `LibraryServiceImplTest`, `MaintenanceServiceImplTest` y `StudySessionServiceImplTest`.
+Estos tests usan mocks o MockMvc y no necesitan MongoDB: `TagEntityMigrationTest`, `DeckControllerTest`, `TagControllerTest`, `DeckCoverRequestValidatorTest`, `DeckMapperTest`, `FlashcardMapperTest`, `TagNormalizerTest`, `DeckFlashcardSequenceTest`, `DeckServiceImplTest`, `FlashcardServiceImplTest`, `LibraryServiceImplTest`, `MaintenanceServiceImplTest`, `StudySessionServiceImplTest` y `TagServiceImplTest`.
 
-Estos tres arrancan la aplicación contra `mongodb://localhost:27017/engram-decks` y leen o escriben esa base. No los lances contra una biblioteca que quieras conservar. Si MongoDB está parado, el contexto no arranca. Si está en marcha, los tests escriben en esa misma base:
+Estos dos arrancan la aplicación contra `mongodb://localhost:27017/engram-decks` y leen o escriben esa base. No los lances contra una biblioteca que quieras conservar. Si MongoDB está parado, el contexto no arranca. Si está en marcha, los tests escriben en esa misma base:
 
 - `EngramDecksBackendApplicationTests`
 - `FlashcardListIntegrationTest`
-- `FlashcardSearchDistinctTagsTest`
 
 Para correr el resto:
 
 ```bat
-mvnw.cmd test "-Dtest=!EngramDecksBackendApplicationTests,!FlashcardListIntegrationTest,!FlashcardSearchDistinctTagsTest"
+mvnw.cmd test "-Dtest=!EngramDecksBackendApplicationTests,!FlashcardListIntegrationTest"
 ```
 
 ## Paquetes

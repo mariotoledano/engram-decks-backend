@@ -1,6 +1,8 @@
 package com.engramdecks.api.service.impl;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.springframework.stereotype.Service;
@@ -9,11 +11,14 @@ import com.engramdecks.api.dto.request.TagMatch;
 import com.engramdecks.api.dto.response.FlashcardResponse;
 import com.engramdecks.api.dto.response.MaintenanceSummaryResponse;
 import com.engramdecks.api.mapper.FlashcardMapper;
-import com.engramdecks.api.mapper.TagNormalizer;
+import com.engramdecks.api.model.Flashcard;
+import com.engramdecks.api.model.Tag;
 import com.engramdecks.api.repository.DeckRepository;
 import com.engramdecks.api.repository.FlashcardRepository;
+import com.engramdecks.api.repository.TagRepository;
 import com.engramdecks.api.service.DeckService;
 import com.engramdecks.api.service.MaintenanceService;
+import com.engramdecks.api.service.TagService;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,6 +32,8 @@ public class MaintenanceServiceImpl implements MaintenanceService {
 
 	private final DeckRepository deckRepository;
 	private final FlashcardRepository flashcardRepository;
+	private final TagRepository tagRepository;
+	private final TagService tagService;
 	private final FlashcardSearch flashcardSearch;
 	private final FlashcardMapper flashcardMapper;
 	private final DeckService deckService;
@@ -38,15 +45,23 @@ public class MaintenanceServiceImpl implements MaintenanceService {
 				deckRepository.count(),
 				flashcardRepository.count(),
 				flashcardRepository.countUnlinked(),
-				flashcardSearch.distinctTags().size());
+				tagRepository.count());
 	}
 
 	@Override
-	public List<FlashcardResponse> findFlashcards(String query, String tag, String deckId) {
-		Set<String> tags = tag == null || tag.isBlank() ? Set.of() : TagNormalizer.normalize(Set.of(tag));
+	public List<FlashcardResponse> findFlashcards(String query, String tagId, String deckId) {
+		Set<String> tagIds = tagId == null || tagId.isBlank() ? Set.of() : Set.of(tagId.trim());
 		List<String> deckIds = deckId == null || deckId.isBlank() ? List.of() : List.of(deckId.trim());
-		return flashcardSearch.find(tags, TagMatch.ANY, deckIds, query).stream()
-				.map(flashcardMapper::toResponse)
+		List<Flashcard> flashcards = flashcardSearch.find(tagIds, TagMatch.ANY, deckIds, query);
+		Set<String> allTagIds = new HashSet<>();
+		for (Flashcard flashcard : flashcards) {
+			if (flashcard.getTagIds() != null) {
+				allTagIds.addAll(flashcard.getTagIds());
+			}
+		}
+		Map<String, Tag> tagsById = tagService.findByIds(allTagIds);
+		return flashcards.stream()
+				.map(card -> flashcardMapper.toResponse(card, tagsById))
 				.toList();
 	}
 

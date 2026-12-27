@@ -8,7 +8,7 @@ public record LibraryFlashcardResponse(
 		List<String> deckIds,
 		String front,
 		String back,
-		List<String> tags,
+		List<String> tagIds,
 		Instant createdAt,
 		Instant updatedAt
 ) {

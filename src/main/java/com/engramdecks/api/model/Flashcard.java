@@ -35,7 +35,7 @@ public class Flashcard {
 
 	@Indexed
 	@Builder.Default
-	private Set<String> tags = new HashSet<>();
+	private Set<String> tagIds = new HashSet<>();
 
 	@CreatedDate
 	private Instant createdAt;

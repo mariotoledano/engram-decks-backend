@@ -3,6 +3,7 @@ package com.engramdecks.api.service.impl;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -10,6 +11,7 @@ import static org.mockito.Mockito.when;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -22,12 +24,16 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.engramdecks.api.dto.request.CreateFlashcardRequest;
 import com.engramdecks.api.dto.request.UpdateFlashcardRequest;
 import com.engramdecks.api.dto.response.FlashcardResponse;
+import com.engramdecks.api.dto.response.TagSummaryResponse;
 import com.engramdecks.api.exception.ResourceNotFoundException;
 import com.engramdecks.api.mapper.FlashcardMapper;
+import com.engramdecks.api.mapper.TagMapper;
 import com.engramdecks.api.model.Deck;
 import com.engramdecks.api.model.Flashcard;
+import com.engramdecks.api.model.Tag;
 import com.engramdecks.api.repository.DeckRepository;
 import com.engramdecks.api.repository.FlashcardRepository;
+import com.engramdecks.api.service.TagService;
 
 @ExtendWith(MockitoExtension.class)
 class FlashcardServiceImplTest {
@@ -39,16 +45,22 @@ class FlashcardServiceImplTest {
 	private DeckRepository deckRepository;
 
 	@Mock
+	private TagService tagService;
+
+	@Mock
 	private DeckCardOrder deckCardOrder;
 
 	private FlashcardServiceImpl flashcardService;
 
 	@BeforeEach
 	void setUp() {
+		lenient().when(tagService.requireTags(null)).thenReturn(Set.of());
+		lenient().when(tagService.findByIds(any())).thenReturn(Map.of());
 		flashcardService = new FlashcardServiceImpl(
 				flashcardRepository,
 				deckRepository,
-				new FlashcardMapper(),
+				tagService,
+				new FlashcardMapper(new TagMapper()),
 				deckCardOrder);
 	}
 
@@ -167,9 +179,12 @@ class FlashcardServiceImplTest {
 	}
 
 	@Test
-	void createNormalizesTags() {
-		CreateFlashcardRequest request = new CreateFlashcardRequest("front", "back", null, Set.of(" Java ", "java"));
+	void createResolvesTagIds() {
+		CreateFlashcardRequest request = new CreateFlashcardRequest("front", "back", null, Set.of("tag-1"));
 		when(deckRepository.existsById("deck-1")).thenReturn(true);
+		when(tagService.requireTags(Set.of("tag-1"))).thenReturn(Set.of("tag-1"));
+		when(tagService.findByIds(Set.of("tag-1"))).thenReturn(Map.of(
+				"tag-1", Tag.builder().id("tag-1").name("java").build()));
 		when(flashcardRepository.save(any(Flashcard.class))).thenAnswer(invocation -> {
 			Flashcard flashcard = invocation.getArgument(0);
 			flashcard.setId("card-1");
@@ -178,7 +193,7 @@ class FlashcardServiceImplTest {
 
 		FlashcardResponse result = flashcardService.create("deck-1", request);
 
-		assertEquals(List.of("java"), result.tags());
+		assertEquals(List.of(new TagSummaryResponse("tag-1", "java")), result.tags());
 	}
 
 	@Test
@@ -304,7 +319,7 @@ class FlashcardServiceImplTest {
 	void linkAddsTheDeckWithoutChangingTheCardText() {
 		Flashcard card = flashcard("card-1", Set.of("deck-2"));
 		card.setFront("front");
-		card.setTags(Set.of("uno", "dos"));
+		card.setTagIds(Set.of("tag-1", "tag-2"));
 		when(deckRepository.existsById("deck-1")).thenReturn(true);
 		when(flashcardRepository.findById("card-1")).thenReturn(Optional.of(card));
 		when(flashcardRepository.save(card)).thenReturn(card);
@@ -313,7 +328,7 @@ class FlashcardServiceImplTest {
 
 		assertEquals(Set.of("deck-1", "deck-2"), card.getDeckIds());
 		assertEquals("front", card.getFront());
-		assertEquals(Set.of("uno", "dos"), card.getTags());
+		assertEquals(Set.of("tag-1", "tag-2"), card.getTagIds());
 		verify(deckCardOrder).append("deck-1", "card-1");
 	}
 

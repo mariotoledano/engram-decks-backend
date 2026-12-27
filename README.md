@@ -63,7 +63,7 @@ On Windows the firewall usually blocks inbound traffic to 8080 the first time. A
 
 ## Sample data
 
-The script deletes the decks and cards in `engram-decks` and loads sample ones. MongoDB has to be running.
+The script deletes the tags, decks, and cards in `engram-decks` and loads sample ones. MongoDB has to be running.
 
 ```bat
 mongosh "mongodb://localhost:27017/engram-decks" --file dev-utils\mongo\seed-dev.mongodb.js
@@ -88,7 +88,8 @@ mongosh "mongodb://localhost:27017/engram-decks" --file dev-utils\mongo\seed-dev
 | `GET` | `/api/v1/flashcards/unlinked` |
 | `GET`, `POST` | `/api/v1/flashcards` |
 | `GET`, `PUT`, `PATCH`, `DELETE` | `/api/v1/flashcards/{id}` |
-| `GET` | `/api/v1/tags` |
+| `GET`, `POST` | `/api/v1/tags` |
+| `GET`, `PUT`, `DELETE` | `/api/v1/tags/{id}` |
 | `GET` | `/api/v1/library` |
 | `POST` | `/api/v1/study-sessions/preview` |
 | `POST` | `/api/v1/study-sessions` |
@@ -98,14 +99,14 @@ mongosh "mongodb://localhost:27017/engram-decks" --file dev-utils\mongo\seed-dev
 | `DELETE` | `/api/v1/maintenance/flashcards` |
 | `DELETE` | `/api/v1/maintenance/unlinked` |
 
-`GET /api/v1/library` returns every deck and every card in a downloadable JSON file. Deleting a deck removes that id from the cards; a card that is still in another deck is not deleted. `POST /api/v1/decks/{deckId}/flashcards` links the card only to the id in the path and ignores `deckIds` in the body. `PUT .../flashcards/{flashcardId}` links a card that already exists. A study-session preview does not create a deck. Saving it creates a deck and links existing cards. The maintenance routes exist only when `engram.maintenance.enabled=true`. While they are off, calling them returns 500 with the generic message, the same as a route that does not exist. That response does not include the configuration or the database contents.
+`GET /api/v1/library` returns every tag, deck, and card in a downloadable JSON file (`tags` at root, `tagIds` on decks and flashcards). Deleting a tag unlinks it from decks and flashcards without deleting them. Deleting a deck removes that id from the cards; a card that is still in another deck is not deleted. `POST /api/v1/decks/{deckId}/flashcards` links the card only to the id in the path and ignores `deckIds` in the body. `PUT .../flashcards/{flashcardId}` links a card that already exists. A study-session preview does not create a deck. Saving it creates a deck and links existing cards. The maintenance routes exist only when `engram.maintenance.enabled=true`. While they are off, calling them returns 500 with the generic message, the same as a route that does not exist. That response does not include the configuration or the database contents.
 
 ## Utilities
 
 | File | What it is for |
 | --- | --- |
 | `dev-utils/init-api.bat` | Starts the API. Checks Java and that something is listening on port 27017 |
-| `dev-utils/mongo/seed-dev.mongodb.js` | Deletes and reloads sample decks and cards |
+| `dev-utils/mongo/seed-dev.mongodb.js` | Deletes and reloads sample tags, decks, and cards |
 | `dev-utils/api-docs-json/download-api-docs.bat` | Saves the OpenAPI document to `dev-utils/api-docs-json/openapi.json`. That file is not committed |
 
 ## Tests
@@ -118,18 +119,17 @@ mvnw.cmd test
 ./mvnw test
 ```
 
-These tests use mocks or MockMvc and do not need MongoDB: `DeckControllerTest`, `DeckCoverRequestValidatorTest`, `DeckMapperTest`, `FlashcardMapperTest`, `TagNormalizerTest`, `DeckFlashcardSequenceTest`, `DeckServiceImplTest`, `FlashcardServiceImplTest`, `LibraryServiceImplTest`, `MaintenanceServiceImplTest`, and `StudySessionServiceImplTest`.
+These tests use mocks or MockMvc and do not need MongoDB: `TagEntityMigrationTest`, `DeckControllerTest`, `TagControllerTest`, `DeckCoverRequestValidatorTest`, `DeckMapperTest`, `FlashcardMapperTest`, `TagNormalizerTest`, `DeckFlashcardSequenceTest`, `DeckServiceImplTest`, `FlashcardServiceImplTest`, `LibraryServiceImplTest`, `MaintenanceServiceImplTest`, `StudySessionServiceImplTest`, and `TagServiceImplTest`.
 
-These three start the application against `mongodb://localhost:27017/engram-decks` and read or write that database. Do not run them against a library you want to keep. If MongoDB is stopped, the context does not start. If it is running, the tests write to that same database:
+These two start the application against `mongodb://localhost:27017/engram-decks` and read or write that database. Do not run them against a library you want to keep. If MongoDB is stopped, the context does not start. If it is running, the tests write to that same database:
 
 - `EngramDecksBackendApplicationTests`
 - `FlashcardListIntegrationTest`
-- `FlashcardSearchDistinctTagsTest`
 
 To run the rest:
 
 ```bat
-mvnw.cmd test "-Dtest=!EngramDecksBackendApplicationTests,!FlashcardListIntegrationTest,!FlashcardSearchDistinctTagsTest"
+mvnw.cmd test "-Dtest=!EngramDecksBackendApplicationTests,!FlashcardListIntegrationTest"
 ```
 
 ## Packages
